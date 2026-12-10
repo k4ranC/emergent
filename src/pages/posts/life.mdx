@@ -1,0 +1,421 @@
+---
+layout: ../../layouts/Post.astro
+title: 'Life from simple rules'
+description: "A grid that can compute, a flock with no leader, and a slime mould that designs a railway. Each one comes from a few simple rules, and none of the rules mention what they end up making."
+kicker: 'Cellular automata · Boids · Slime mould · WebGPU'
+date: 'December 2026'
+published: '2026-12-11'
+readingTime: '15 minute read, 10 simulations'
+tags: ['emergence', 'computer-science', 'gpu']
+cover: '/covers/life.jpg'
+summary: "Conway's Game of Life, then a flock of birds, then half a million slime-mould agents on the GPU: complicated behaviour from rules you could fit on a sticky note."
+---
+
+import LifeSim from '../../sims/life/LifeSim.jsx'
+import BoidsSim from '../../sims/life/BoidsSim.jsx'
+import PhysarumSim from '../../sims/life/PhysarumSim.jsx'
+
+Below are half a million tiny agents. Each one does three things, over and over:
+
+1. Smell the trail just ahead of it.
+2. Turn towards the strongest smell.
+3. Take a step and leave a bit of trail behind.
+
+That's all. Nobody tells them to build anything.
+
+<PhysarumSim
+  client:visible
+  preset="network"
+  title="Half a million agents, three rules each"
+  caption="Every agent follows the same three rules. The trail slowly spreads out and fades. Try the other patterns: the rules stay the same, only the angles and distances change."
+/>
+
+They build a network anyway: thick roads where lots of agents travel, thin ones that join them, loops that slowly tighten.
+
+This is called **emergence**: when lots of simple parts, each following simple rules, together produce something none of the rules describe. Ant colonies, traffic jams and your brain are all examples.
+
+In this post I build three emergent systems from scratch:
+
+- a **grid of cells** that turns out to be able to compute,
+- a **flock of birds** with no leader,
+- a **slime mould** that designs a rail network.
+
+Every simulation here runs live in your browser. You can draw on them, steer them and break them. You don't need any maths beyond school level. Where there's more detail, it's tucked into a **Go deeper** box you can open or skip.
+
+## <span class="num">01</span>Four rules on a grid
+
+In 1970 the mathematician John Conway invented the **Game of Life**. It isn't really a game: you set up a board and watch what happens.
+
+The board is a grid of squares called **cells**. Each cell is either **alive** (filled in) or **dead** (empty). Every cell has eight **neighbours**: the cells touching it, including diagonally.
+
+Time moves in steps called **generations**. At each step, every cell counts how many of its neighbours are alive, then follows these rules:
+
+- A live cell with **2 or 3** live neighbours **survives**.
+- A live cell with fewer than 2 dies (lonely), and with more than 3 dies (overcrowded).
+- A dead cell with **exactly 3** live neighbours comes **alive**.
+
+That's the whole game. People write it in short as **B3/S23**: **B**orn with 3, **S**urvives with 2 or 3.
+
+In the board below, every cell shows its live-neighbour count. A green outline means "about to be born", red means "about to die". Press **Step** and check the rules yourself.
+
+<LifeSim
+  client:visible
+  preset="explain"
+  title="Counting neighbours"
+  caption="The line on the left (a 'blinker') flips between flat and upright. The square in the middle never changes: each of its cells has exactly 3 neighbours. The shape on the right (a 'glider') returns to the same shape every 4 steps, one square further along. Click cells to draw your own."
+/>
+
+The glider is the first surprise. Nothing in the rules says *move*: cells only switch on or off where they are. Yet the shape keeps sliding across the board forever.
+
+## <span class="num">02</span>Turning the rules into code
+
+The computer stores the board as a long list of 0s (dead) and 1s (alive). One generation means: for every cell, count its live neighbours, then apply the rules.
+
+Two details matter:
+
+- **The edges wrap around.** A cell on the right edge treats the left edge as its neighbour, so a glider that flies off one side comes back on the other.
+- **There are two copies of the board.** Every cell reads from the old copy and writes its answer into a new copy. Then the two swap.
+
+My first version only had one copy, and it was wrong.
+
+<div class="issue">
+<p>I wrote each cell's new state straight back into the board I was still reading. So when the loop reached a cell, some of its neighbours had already been updated to the next generation. It was counting a mix of old and new.</p>
+<p>The result: every glider collapsed into a square within two generations.</p>
+<p>The rules only work if every cell changes at the same moment. A computer can't do that, so it fakes it: work out the whole next board from a frozen copy, then swap.</p>
+</div>
+
+<LifeSim
+  client:visible
+  preset="bug"
+  title="The bug, side by side"
+  caption="The same starting board twice. On the left, the correct version with two copies. On the right, one copy updated as it goes, which is what I first wrote. Draw on either side to add cells to both."
+/>
+
+<details class="deeper">
+<summary>Go deeper: the code</summary>
+<div>
+
+```js
+for (let y = 0; y < h; y++) {
+  for (let x = 0; x < w; x++) {
+    // count the 8 neighbours, wrapping at the edges
+    let n = 0
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        if (dx || dy) n += cells[wrap(y + dy, h) * w + wrap(x + dx, w)]
+    const alive = cells[y * w + x]
+    next[y * w + x] = alive ? survive[n] : birth[n]
+  }
+}
+;[cells, next] = [next, cells]  // swap the two boards
+```
+
+`survive` and `birth` are small lookup tables: `survive[n]` is 1 if a live cell with `n` neighbours stays alive. Changing those tables gives you different rules (section 05).
+
+This is fast. A 160 × 90 board takes about 0.14 milliseconds per generation on my laptop, and a million cells about 8.5 ms.
+
+</div>
+</details>
+
+## <span class="num">03</span>A zoo of patterns
+
+Once the code was right, I started drawing shapes to see what they did. People have been cataloguing Life patterns for fifty years, and they fall into a few families:
+
+- **Still lifes** never change. Example: the square ("block").
+- **Oscillators** repeat in place. The blinker repeats every 2 steps, the pulsar every 3.
+- **Spaceships** repeat but move. The glider is the smallest.
+- **Methuselahs** are tiny starting shapes that take ages to settle down. The R-pentomino is just 5 cells but keeps changing for 1,103 generations.
+
+<LifeSim
+  client:visible
+  preset="playground"
+  title="The Life playground"
+  caption="Pick a pattern, or clear the board and draw. Newborn cells are white and turn blue as they survive; dead cells leave a fading trace. Try the R-pentomino and watch 5 cells grow into a small city."
+/>
+
+These numbers are a useful check. My tests confirm that the pulsar really repeats every 3 steps and that the R-pentomino ends with exactly 116 cells at generation 1,103. If my neighbour counting were off by even one, those numbers would come out completely different.
+
+## <span class="num">04</span>A computer made of gliders
+
+Conway thought no pattern could grow forever. In 1970 Bill Gosper proved him wrong with the **glider gun**: a pattern that shoots out a new glider every 30 generations, forever. (The playground above starts with one.)
+
+Here's the clever part. A stream of gliders behaves like a signal in a wire. You can say "glider = 1, gap = 0". And when two gliders crash into each other at just the right timing, **both disappear**.
+
+That's enough to build a **logic gate**, the basic building block of every computer chip. I built the simplest one, a **NOT gate**, which flips its input: 1 becomes 0 and 0 becomes 1.
+
+- Gun A is the **input**.
+- Gun B is always firing.
+- Where the two streams cross, gliders destroy each other in pairs.
+- So if A is on, nothing gets through. If A is off, B's gliders reach the output.
+
+To find positions where the gliders cancel cleanly, I wrote a small search program that tried every placement of the two guns and kept the ones that left no mess behind.
+
+<LifeSim
+  client:visible
+  preset="gate"
+  title="A NOT gate made of gliders"
+  caption="Switch input A off: a small 'eater' pattern swallows A's gliders, so B's stream gets through and the output lights up. Switch it back on and the output goes dark. Output = NOT input."
+/>
+
+<div class="finding">
+<p>Once you have gates like this, you can build any circuit, and from circuits, a whole computer. People have: Paul Rendell built a working Turing machine (a simple, complete model of a computer) out of Life patterns in 2000. So these four rules on a grid can, in principle, compute anything your laptop can.</p>
+</div>
+
+<details class="deeper">
+<summary>Go deeper: why you can't predict Life</summary>
+<div>
+
+Because Life can act like any computer, there's no general shortcut for predicting what a pattern will do. To know whether some patterns eventually die out, the only option is to run them and see.
+
+This is the same idea as the **halting problem** in computer science: Alan Turing proved there's no program that can look at any other program and always tell whether it will finish. Life inherits that limit.
+
+</div>
+</details>
+
+## <span class="num">05</span>Change one number
+
+B3/S23 isn't the only possible rule. You can pick any birth and survival counts. Most choices are boring: everything dies, or everything fills up. A few are interesting in their own way.
+
+<LifeSim
+  client:visible
+  preset="rules"
+  title="Other rules"
+  caption="HighLife (B36/S23) adds one rule to Life: a dead cell with 6 neighbours is also born. That small change allows the 'replicator', a pattern that copies itself. Try Seeds (B2/S) to see it explode, or choose Custom and type your own."
+/>
+
+Conway's rules are special because they sit right between "everything dies" and "everything explodes". Patterns survive, move and bump into each other. That middle ground is where interesting things happen, and it's where the next two systems live too.
+
+<details class="deeper">
+<summary>Go deeper: how many rules are there?</summary>
+<div>
+
+For each neighbour count from 0 to 8, a rule decides two yes/no questions: does a dead cell with that count come alive, and does a live cell with that count survive? That's 18 yes/no choices, so there are $2^{18} = 262{,}144$ rules of this kind.
+
+</div>
+</details>
+
+## <span class="num">06</span>Birds with no leader
+
+The Game of Life is a grid where every cell updates at the same time. Real animals don't work like that. In 1986 Craig Reynolds wanted to animate a flock of birds without scripting each bird by hand. He invented **boids** (short for "bird-oids").
+
+Each bird can only see other birds within a small circle around it. It steers using three rules:
+
+- **Separation:** don't crowd your neighbours. Steer away if they're too close.
+- **Alignment:** fly the same way as your neighbours. Steer towards their average direction.
+- **Cohesion:** stay with the group. Steer towards your neighbours' average position.
+
+Each rule gives a small push. A bird adds up the three pushes and turns a little. There's a top speed and a limit on how sharply a bird can turn, so movement stays smooth.
+
+<BoidsSim
+  client:visible
+  preset="rules"
+  title="Three rules, one flock"
+  caption="The white bird is the one we follow. The yellow circle is how far it can see, the red circle is 'too close', and the yellow birds are the ones it can see right now. Move your pointer over the flock to scare them. Then try setting each rule to zero and see what changes."
+/>
+
+Try turning the rules off one at a time:
+
+- **No alignment:** birds swarm around but never head anywhere together.
+- **No cohesion:** they drift apart into thin streams.
+- **No separation:** they collapse into tight clumps.
+
+To measure how organised the flock is, I count how lined up the birds are, from 0% (random directions) to 100% (all the same way). Starting from random, 400 birds reach about 90% in ten seconds. With alignment switched off, they stay near 10%. No bird knows where the flock is going. Each one only sees the couple of dozen birds around it.
+
+<details class="deeper">
+<summary>Go deeper: the steering maths</summary>
+<div>
+
+Each rule produces a desired direction $\vec d$. Reynolds turns it into a steering force the same way every time: aim to fly at full speed $v_\text{max}$ in that direction, and steer by the difference between that and your current velocity $\vec v$, capped at $F_\text{max}$:
+
+$$
+\vec F = \operatorname{clamp}\!\left(v_\text{max}\,\frac{\vec d}{|\vec d|} - \vec v,\; F_\text{max}\right)
+$$
+
+- For separation, $\vec d$ points away from close neighbours, more strongly the closer they are.
+- For alignment, $\vec d$ is the sum of the neighbours' velocities.
+- For cohesion, $\vec d$ points to the neighbours' centre.
+
+The "lined up" percentage is the length of the average heading:
+
+$$
+\phi = \frac{1}{N}\left|\sum_i \frac{\vec v_i}{|\vec v_i|}\right|
+$$
+
+</div>
+</details>
+
+<div class="issue">
+<p>My first version moved each bird as soon as I'd worked out its steering, so later birds reacted to earlier birds' <em>new</em> positions. It's the Game of Life bug again. The fix is the same: work out every bird's steering first, then move them all together.</p>
+<p>I also had walls at first, and birds piled up against them. Now the world wraps around like the Life board.</p>
+</div>
+
+## <span class="num">07</span>Too many birds
+
+At 400 birds everything ran smoothly. At 2,000 it turned into a slideshow.
+
+The problem: to find its neighbours, every bird was checking its distance to **every other bird**. With 2,000 birds that's 4 million checks per frame. Double the birds and the checks go up four times.
+
+But a bird only cares about birds within its small vision circle. So I split the world into a **grid of squares**, each as wide as a bird's vision. At the start of each frame, every bird is sorted into its square. Then a bird only checks its own square and the eight around it, because no bird further away could possibly be in view.
+
+<BoidsSim
+  client:visible
+  preset="scale"
+  title="Checking every bird vs using a grid"
+  caption="Start with the grid off and push the bird count up: the time per frame climbs fast. Turn the grid on and it drops dramatically, and the flock behaves exactly the same."
+/>
+
+| Birds | Every pair: time per frame | Grid: time per frame |
+| --- | --- | --- |
+| 500 | 2.9 ms | 0.7 ms |
+| 2,000 | 42 ms | 1.9 ms |
+| 8,000 | 670 ms | 20 ms |
+
+A test checks that both methods produce the *same* flock. The grid is purely a faster way to get the same answer.
+
+<details class="deeper">
+<summary>Go deeper: why it scales so differently</summary>
+<div>
+
+Checking every pair costs $N(N-1)$ comparisons for $N$ birds, so the cost grows like $N^2$ (computer scientists write $O(N^2)$). With the grid, each bird only checks the birds in 9 nearby squares, which is roughly constant if the birds are spread out, so the cost grows like $N$.
+
+Sorting birds into squares uses a **counting sort**: count the birds in each square, use the counts to work out where each square's birds start in one big list, then drop each bird into its slot. It's two quick passes and needs no extra memory, and GPUs use the same trick for particle simulations.
+
+</div>
+</details>
+
+## <span class="num">08</span>A slime mould that designs railways
+
+*Physarum polycephalum* is a bright yellow slime mould. It's a single cell, it has no brain, and it can grow as big as a dinner plate.
+
+It's also surprisingly good at finding routes:
+
+- In **2000**, Toshiyuki Nakagaki's team let it fill a maze, then put food at two exits. Within hours it had pulled back from the dead ends, leaving a single tube along the shortest path.
+- In **2010**, Atsushi Tero's team placed oat flakes on a map in the positions of the cities around Tokyo. After about a day, the mould had grown a network of tubes that looked a lot like Tokyo's real rail network.
+
+In 2010 Jeff Jones showed you can get similar networks on a computer with a very simple model. There are two ingredients:
+
+- **Agents:** tiny particles, each with a position and a direction.
+- **A trail map:** a grid that stores how much "smell" there is at each spot.
+
+Each step, every agent:
+
+1. **Senses** the trail at three points just ahead of it: straight on, a bit left, and a bit right.
+2. **Turns** towards whichever is strongest.
+3. **Moves** forward one step and **drops** some trail where it lands.
+
+Then the whole trail map **spreads out** a little (each spot becomes the average of itself and its neighbours) and **fades** a little.
+
+Here are a few hundred agents with their three sensors drawn as lines:
+
+<PhysarumSim
+  client:visible
+  preset="agents"
+  title="The agents up close"
+  caption="Each white dot is an agent; the three blue lines are its sensors. When agents find each other's trails, they follow them, which makes those trails stronger. Pull the agent count up and watch lanes form."
+/>
+
+This is a **feedback loop**. A popular trail gets more trail dropped on it, so it smells stronger, so it attracts even more agents. A trail nobody uses fades away. The real slime mould works the same way, except with tubes that thicken when lots of fluid flows through them.
+
+<details class="deeper">
+<summary>Go deeper: the trail equation</summary>
+<div>
+
+If $T_t$ is the trail map at step $t$ and $d$ is the fraction that fades each step:
+
+$$
+T_{t+1} = (1 - d)\cdot \operatorname{blur}\!\left(T_t + \text{deposits}\right)
+$$
+
+"Blur" replaces each cell with the average of the 3 × 3 block around it. Blurring moves trail around but never changes the total amount, which turns out to be useful for testing (next section).
+
+The three settings you can play with are the **sensor angle** (how far left and right the side sensors point), the **sensor distance** (how far ahead they reach) and the **turn angle** (how sharply an agent turns).
+
+</div>
+</details>
+
+## <span class="num">09</span>Half a million agents on the GPU
+
+On a normal processor (the CPU), I can run about 40,000 agents smoothly. That gives a blurry network. The detailed version at the top of the page, with thick trunks and fine branches, needs hundreds of thousands of agents.
+
+That's a job for the **GPU**, the graphics card. A CPU has a handful of powerful cores. A GPU has thousands of simpler ones, and it's great when you have lots of small, identical, independent jobs. That's exactly this problem:
+
+- Each agent only reads the trail map and updates itself, so all agents can be updated at once.
+- Each spot on the trail map only reads its neighbours and updates itself, so the same goes for the blur.
+
+(The Game of Life didn't need a GPU: at these sizes it already takes under a millisecond.)
+
+The simulation at the top runs 500,000 agents on a 1280 × 720 grid, or a million if you pick it. If your browser doesn't support WebGPU (the way web pages talk to the graphics card), it falls back to the CPU and tells you why.
+
+<div class="issue">
+<p>When two agents land on the same spot at exactly the same moment, they both try to add trail there at once, and one of the additions can get lost. GPUs have a fix called an <em>atomic add</em>, which guarantees nothing is lost, but in WebGPU it only works on whole numbers. So I store trail as whole numbers (64 units per unit of trail) and convert back afterwards.</p>
+<p>My first picture was also solid white: I'd picked a fixed brightness that only suited one agent count. Now the brightness is worked out from how much trail there should be (see below).</p>
+</div>
+
+<details class="deeper">
+<summary>Go deeper: checking the GPU's answer</summary>
+<div>
+
+Since blurring never changes the total amount of trail, the total follows a simple pattern: each step it gains (number of agents) × (deposit), then keeps a fraction $1-d$. After $k$ steps it should be exactly
+
+$$
+M_k = N\,\text{deposit}\,(1-d)\,\frac{1-(1-d)^k}{d}
+$$
+
+Both the CPU and GPU versions match this. The GPU matches to about one part in ten million, which is normal rounding. As $k$ grows the total settles at $N\,\text{deposit}\,(1-d)/d$, and that's what the renderer uses to set its brightness.
+
+Each GPU step is three small programs ("compute passes"): move the agents, add their trail, then blur and fade into a second copy of the map before swapping. That's the same two-copies trick as the Life board.
+
+</div>
+</details>
+
+## <span class="num">10</span>Connecting cities
+
+Now let's give the agents something to connect. Each blue circle is a food source that keeps giving off smell, standing in for Tero's oat flakes. The agents start scattered everywhere.
+
+<PhysarumSim
+  client:visible
+  preset="food"
+  title="Food sources, connected"
+  caption="Within a few hundred steps, the agents abandon empty space and build roads between the food. Click anywhere to add more food and watch the network rewire. Raise the decay and only the busiest roads survive."
+/>
+
+The network isn't the shortest possible one, and the real mould's isn't either. Instead both strike a balance: keep the total road length short, but have more than one route, so cutting a single road doesn't split the network in two. That's the same trade-off engineers make when they design real rail networks.
+
+## <span class="num">11</span>So what is emergence?
+
+Here are all three systems side by side:
+
+| System | Each part can see | Each part does | What appears |
+| --- | --- | --- | --- |
+| Game of Life | its 8 neighbours | lives or dies by a count | gliders, guns, logic gates |
+| Boids | nearby birds | three steering rules | a flock moving together |
+| Slime mould | trail at 3 points | turn, move, drop trail | a transport network |
+
+Nothing in the middle column mentions anything in the right-hand column. There's no line of code that says *glider*, *flock* or *road*. You only find them by running the rules and watching.
+
+All three share the same recipe:
+
+- **Local rules:** each part only reacts to what's right next to it.
+- **Feedback:** the parts react to each other. Birds align with birds that are aligning with them, and agents follow trails that they themselves make stronger.
+
+Without feedback you just get noise. Without the local part, where everyone sees everything, everything blends into one blob. Put the two together and you get structure.
+
+## How I know it's right
+
+Every piece has automatic tests that run on every change ([`tests/life.test.mjs`](https://github.com/k4ranC/emergent/blob/main/tests/life.test.mjs)):
+
+- **Life patterns:** the blinker, pulsar and other oscillators repeat at their known rates, and the glider and spaceship move at their known speeds.
+- **Long-running patterns:** "diehard" disappears at exactly generation 130, and the R-pentomino has exactly 116 cells at generation 1,103.
+- **The gun and the gate:** the gun fires every 30 generations, and the NOT gate gives the right output for both inputs.
+- **Boids:** the grid version produces exactly the same flock as checking every pair.
+- **Slime mould:** the total trail matches the formula above at every step, on both the CPU and the GPU.
+
+### Sources
+
+- Gardner (1970), Mathematical Games: The fantastic combinations of John Conway's new solitaire game "life", *Scientific American* 223, 120.
+- Rendell (2016), *Turing Machine Universality of the Game of Life*, Springer.
+- Reynolds (1987), [Flocks, herds and schools: a distributed behavioral model](https://www.red3d.com/cwr/boids/), *Computer Graphics* 21(4), 25.
+- Nakagaki, Yamada & Tóth (2000), Maze-solving by an amoeboid organism, *Nature* 407, 470.
+- Tero et al. (2010), Rules for biologically inspired adaptive network design, *Science* 327, 439.
+- Jones (2010), Characteristics of pattern formation and evolution in approximations of Physarum transport networks, *Artificial Life* 16(2), 127.
+- Pattern data from the [LifeWiki](https://conwaylife.com/wiki/). All code and writing here are my own.

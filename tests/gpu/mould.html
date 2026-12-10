@@ -1,0 +1,31 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="module">
+// Runs the slime mould on the GPU and checks the trail's mass balance:
+// each step adds n * deposit, then keeps (1 - decay) of everything, so
+// after k steps the total is n * deposit * keep * (1 - keep^k) / (1 - keep).
+import { createGpuMould } from '/src/sims/life/physarumGpu.js'
+import { PRESETS } from '/src/sims/life/physarum.js'
+const q = new URLSearchParams(location.search)
+const n = +(q.get('n') || 100000), steps = +(q.get('steps') || 50), w = +(q.get('w') || 640), h = +(q.get('h') || 360)
+try {
+  const p = PRESETS[q.get('preset') || 'network']
+  const g = await createGpuMould(null, { w, h, n, start: 'random', offscreen: true })
+  const t0 = performance.now()
+  g.step(p, steps)
+  const total = await g.total()
+  const ms = (performance.now() - t0) / steps
+  const keep = 1 - p.decay
+  const expected = n * p.deposit * keep * (1 - keep ** steps) / (1 - keep)
+  // draw it too, so the page shows what the GPU renderer produces
+  const keepExp = 3 * n * p.deposit * keep / p.decay / (w * h)
+  g.setExposure(keepExp)
+  if (q.get('show')) {
+    g.step(p, +q.get('show'))
+    const W = +(q.get('W') || 960), H = +(q.get('H') || 540)
+    const px = await g.readPixels(W, H)
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+    cv.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0); document.body.appendChild(cv)
+  }
+  window.RESULT = { total, expected, relErr: Math.abs(total - expected) / expected, ms }
+} catch (e) { window.RESULT = { error: String(e.stack || e) } }
+</script></body></html>

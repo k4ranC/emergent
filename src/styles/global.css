@@ -115,3 +115,16 @@ th { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transf
 article img { max-width: 100%; height: auto; display: block; margin: 28px auto; border-radius: 6px; border: 1px solid var(--faint); }
 .sim-why { font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--dim); margin: 10px 4px 0; padding: 10px 12px; border-left: 2px solid rgba(255, 200, 120, 0.6); background: rgba(255, 200, 120, 0.05); }
 .sim-why strong { color: rgba(255, 255, 255, 0.85); font-weight: 500; }
+
+/* Life post: overlay canvas for slime-mould food and agents, rule input */
+.sim-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rule-input { font-family: var(--mono); font-size: 12px; width: 130px; background: #111; color: #fff; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 4px 6px; }
+
+/* "Go deeper" boxes: optional maths and detail, closed by default */
+details.deeper { border: 1px solid var(--faint); border-radius: 8px; margin: 24px 0; background: rgba(255, 255, 255, 0.02); }
+details.deeper > summary { cursor: pointer; list-style: none; padding: 10px 16px; font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
+details.deeper > summary::-webkit-details-marker { display: none; }
+details.deeper > summary::before { content: '+ '; color: var(--warm); }
+details.deeper[open] > summary::before { content: '− '; }
+details.deeper > summary:hover { color: #fff; }
+details.deeper > div { padding: 0 18px 8px; font-size: 17px; }
