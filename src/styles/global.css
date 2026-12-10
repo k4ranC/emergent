@@ -95,3 +95,5 @@ th { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transf
 .home .card h2 { font-weight: 300; color: #fff; margin: 6px 0; font-size: 30px; }
 .home .card p { margin: 0; color: var(--dim); }
 article img { max-width: 100%; height: auto; display: block; margin: 28px auto; border-radius: 6px; border: 1px solid var(--faint); }
+.sim-why { font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--dim); margin: 10px 4px 0; padding: 10px 12px; border-left: 2px solid rgba(255, 200, 120, 0.6); background: rgba(255, 200, 120, 0.05); }
+.sim-why strong { color: rgba(255, 255, 255, 0.85); font-weight: 500; }

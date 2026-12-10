@@ -18,10 +18,39 @@ const PRESETS = {
 }
 
 let gpuModule = null
+// Returns { gpu } when WebGPU works here, or { reason } saying why not.
 async function loadGpu() {
-  if (typeof navigator === 'undefined' || !navigator.gpu) return null
+  if (typeof window !== 'undefined' && window.isSecureContext === false) return { reason: 'insecure' }
+  if (typeof navigator === 'undefined' || !navigator.gpu) return { reason: 'no-api' }
   if (!gpuModule) gpuModule = await import('../sims/galaxy/gpu.js')
-  return (await gpuModule.gpuAvailable()) ? gpuModule : null
+  const probe = await gpuModule.probeGpu()
+  return probe.ok ? { gpu: gpuModule } : { reason: probe.reason }
+}
+
+// A plain-language reason the reader is on the CPU, and what they can do.
+function cpuReason(reason, detail) {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  const firefox = /Firefox\//.test(ua)
+  const safari = /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|FxiOS/.test(ua)
+  const chromium = /Chrome|Chromium|Edg/.test(ua)
+  const linux = /Linux/.test(ua) && !/Android/.test(ua)
+  const android = /Android/.test(ua)
+  if (reason === 'insecure') return 'WebGPU only runs on https pages, so this one is on the CPU.'
+  if (reason === 'no-api') {
+    if (firefox) return linux || android
+      ? "Firefox doesn't have WebGPU on Linux or Android yet. Open this page in Chrome or Edge to run it on your GPU."
+      : 'This Firefox has no WebGPU. Firefox 141+ on Windows and 147+ on Apple-silicon Macs have it, so update Firefox or use Chrome or Edge.'
+    if (safari) return 'Safari has WebGPU from Safari 26 (macOS / iOS 26). Update, or use Chrome, to run this on your GPU.'
+    if (chromium && linux) return 'Chrome on Linux only turns WebGPU on for some GPUs. You can switch it on at chrome://flags/#enable-unsafe-webgpu and restart.'
+    return "This browser doesn't support WebGPU. A recent Chrome, Edge or Safari 26 will run it on your GPU."
+  }
+  if (reason === 'no-adapter') {
+    return chromium
+      ? "Your browser has WebGPU but wouldn't hand this page a GPU. Usually that means graphics acceleration is off (Settings → System → \"Use graphics acceleration when available\", then relaunch) or your graphics driver is blocked: chrome://gpu shows which. Updating the graphics driver often fixes it."
+      : "Your browser has WebGPU but wouldn't hand this page a GPU. Check that hardware acceleration is on and your graphics driver is up to date."
+  }
+  if (reason === 'limits') return "Your GPU has WebGPU but is too limited for this solver (it needs 3 storage buffers and 256-thread workgroups)."
+  return `The GPU started but failed${detail ? ` (${detail})` : ''}, so this is running on the CPU instead.`
 }
 
 export default function GalaxySim({ preset = 'spiral', title, caption }) {
@@ -31,6 +60,10 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
   const visible = useVisible(frameRef, '200px')
   const reduced = useReducedMotion()
   const [backend, setBackend] = useState(null)
+  const [cpuWhy, setCpuWhy] = useState(null)
+  const [canvasKey, setCanvasKey] = useState(0)
+  const forceCpu = useRef(false)
+  const mounted = useRef(true)
   const [status, setStatus] = useState('waiting')
   const [playing, setPlaying] = useState(true)
   const [paint, setPaint] = useState(preset !== 'paint')
@@ -55,15 +88,16 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
     ;(async () => {
       if (be.current && be.current.version === version) return
       setStatus('loading')
-      const gpu = await loadGpu()
+      const found = await loadGpu()
+      const gpu = found.gpu
+      const why = found.reason ? cpuReason(found.reason) : null
       const canvas = canvasRef.current
       if (cancelled || !canvas) return
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const W = canvas.clientWidth
       const H = Math.round(W * (preset === 'andromeda' ? 0.62 : 0.66))
       canvas.style.height = `${H}px`
-      const prevKind = be.current?.kind
-      const useGpu = gpu && prevKind !== 'cpu'
+      const useGpu = gpu && !forceCpu.current
       canvas.width = Math.round(W * (useGpu ? dpr : 1))
       canvas.height = Math.round(H * (useGpu ? dpr : 1))
       const n = useGpu ? (preset === 'million' ? nChoice : cfg.gpuN) : cfg.cpuN
@@ -79,12 +113,22 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
       })
       if (be.current) be.current.destroy()
       be.current = null
+      // If the GPU fails to start, or dies later, rebuild on the CPU. A canvas
+      // that has had a WebGPU context can't switch to 2D, so it is remounted.
+      const toCpu = (msg) => {
+        if (!mounted.current || forceCpu.current) return
+        forceCpu.current = true
+        setCpuWhy(cpuReason('failed', msg))
+        setCanvasKey((k) => k + 1)
+        setVersion((x) => x + 1)
+      }
       let b
       try {
-        b = useGpu ? await gpu.createGpuSolver(scene, canvas) : createCpuBackend(scene, canvas)
+        b = useGpu ? await gpu.createGpuSolver(scene, canvas, { onLost: toCpu }) : createCpuBackend(scene, canvas)
       } catch (e) {
         console.warn('WebGPU failed, using the CPU', e)
-        b = createCpuBackend(scene, canvas)
+        if (!cancelled) toCpu(e?.message)
+        return
       }
       if (cancelled) {
         b.destroy()
@@ -93,6 +137,7 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
       b.version = version
       be.current = b
       setBackend({ kind: b.kind, n })
+      if (b.kind === 'cpu' && why) setCpuWhy(why)
       setCurve([])
       setStatus('ready')
     })()
@@ -101,7 +146,13 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
     }
   }, [visible, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => be.current?.destroy(), [])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      be.current?.destroy()
+    }
+  }, [])
   useEffect(() => {
     if (reduced) setPlaying(false)
   }, [reduced])
@@ -231,7 +282,7 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
       items={[
         ['time', info.t !== undefined ? `${fmt(info.t, 0)} Myr` : '-'],
         ['stars', backend ? backend.n.toLocaleString() : '-'],
-        ['running on', backend ? (backend.kind === 'gpu' ? 'GPU (WebGPU)' : 'CPU (no WebGPU here)') : '-'],
+        ['running on', backend ? (backend.kind === 'gpu' ? 'GPU (WebGPU)' : 'CPU') : '-'],
         ['ms / step', fmt(info.ms, 1)],
       ]}
     />,
@@ -260,13 +311,17 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
   return (
     <SimFrame frameRef={frameRef} title={title} controls={controls} caption={caption}>
       <div className="galaxy-wrap">
-        <canvas ref={canvasRef} className="sim-canvas" />
+        <canvas key={canvasKey} ref={canvasRef} className="sim-canvas" />
         {status !== 'ready' && <div className="sim-loading">{status === 'loading' ? 'Building the galaxy…' : 'Scroll here to start'}</div>}
-        {backend?.kind === 'cpu' && ['spiral', 'paint', 'million'].includes(preset) && (
-          <div className="sim-note">Your browser doesn't have WebGPU, so this is a smaller, coarser CPU version and the spiral arms are much fainter. Try a recent Chrome, Edge or Safari.</div>
-        )}
         {reduced && !playing && <div className="sim-note">Animation is paused because your system asks for reduced motion. Press Play to run it anyway.</div>}
       </div>
+      {backend?.kind === 'cpu' && (
+        <p className="sim-why">
+          <strong>Running on your CPU: </strong>
+          {cpuWhy ?? 'WebGPU is not available here.'}
+          {['spiral', 'paint', 'million', 'andromeda'].includes(preset) && ' On the CPU this is a smaller, coarser galaxy, so the spiral arms are much fainter than on a GPU.'}
+        </p>
+      )}
       {chart}
     </SimFrame>
   )
