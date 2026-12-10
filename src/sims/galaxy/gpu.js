@@ -184,32 +184,79 @@ fn fs(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
 }
 `
 
-export async function gpuAvailable() {
-  if (typeof navigator === 'undefined' || !navigator.gpu) return false
-  try {
-    const a = await navigator.gpu.requestAdapter()
-    return !!a
-  } catch {
-    return false
+// What the solver needs from an adapter: three storage buffers in one compute
+// pass, two read by the vertex shader, and 256-thread workgroups.
+function adapterUsable(a) {
+  const L = a.limits
+  if (L.maxStorageBuffersPerShaderStage < 3) return false
+  if (L.maxComputeInvocationsPerWorkgroup < WG || L.maxComputeWorkgroupSizeX < WG) return false
+  if ('maxStorageBuffersInVertexStage' in L && L.maxStorageBuffersInVertexStage < 2) return false
+  return true
+}
+
+// Try the fast GPU first, then whatever the browser offers, then the
+// "compatibility" WebGPU that runs on older OpenGL ES / D3D11 devices.
+const ADAPTER_OPTIONS = [{ powerPreference: 'high-performance' }, {}, { featureLevel: 'compatibility' }]
+
+let probe = null
+// Resolves to { ok: true, options } or { ok: false, reason } where reason is
+// 'insecure' (page isn't https), 'no-api' (browser has no WebGPU),
+// 'no-adapter' (WebGPU exists but gave us no GPU) or 'limits' (GPU too small).
+export function probeGpu() {
+  if (!probe) {
+    probe = (async () => {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) return { ok: false, reason: 'insecure' }
+      if (typeof navigator === 'undefined' || !navigator.gpu) return { ok: false, reason: 'no-api' }
+      let sawAdapter = false
+      for (const options of ADAPTER_OPTIONS) {
+        try {
+          const a = await navigator.gpu.requestAdapter(options)
+          if (!a) continue
+          sawAdapter = true
+          if (adapterUsable(a)) return { ok: true, options }
+        } catch {
+          // an option this browser doesn't understand: try the next one
+        }
+      }
+      return { ok: false, reason: sawAdapter ? 'limits' : 'no-adapter' }
+    })()
   }
+  return probe
+}
+
+export async function gpuAvailable() {
+  return (await probeGpu()).ok
 }
 
 // opts.offscreen: render into a texture instead of the canvas (used by the
 // headless tests, where canvas presentation isn't available).
+// opts.onLost(message): called if the GPU goes away while running.
 export async function createGpuSolver(scene, canvas, opts = {}) {
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+  const found = await probeGpu()
+  const adapter = await navigator.gpu.requestAdapter(found.options ?? ADAPTER_OPTIONS[0])
   if (!adapter) throw new Error('No WebGPU adapter')
-  const device = await adapter.requestDevice({
-    requiredLimits: {
-      maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1024 * 1024),
-      maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1024 * 1024),
-    },
+  const requiredLimits = {
+    maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1024 * 1024),
+    maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1024 * 1024),
+  }
+  if ('maxStorageBuffersInVertexStage' in adapter.limits) requiredLimits.maxStorageBuffersInVertexStage = 2
+  const device = await adapter.requestDevice({ requiredLimits })
+  let destroyed = false
+  device.lost.then((info) => {
+    console.warn('WebGPU device lost:', info.message)
+    if (!destroyed && opts.onLost) opts.onLost(info.message || 'the GPU device was lost')
   })
-  device.addEventListener('uncapturederror', (e) => console.error('WebGPU:', e.error.message))
-  device.lost.then((info) => console.warn('WebGPU device lost:', info.message))
+  device.pushErrorScope('internal')
+  device.pushErrorScope('validation')
+  device.pushErrorScope('out-of-memory')
   const offscreen = !!opts.offscreen
   const ctx = offscreen ? null : canvas.getContext('webgpu')
   const format = offscreen ? 'rgba8unorm' : navigator.gpu.getPreferredCanvasFormat()
+  if (!offscreen && !ctx) {
+    destroyed = true
+    device.destroy()
+    throw new Error('the canvas would not give a WebGPU context')
+  }
   if (ctx) ctx.configure({ device, format, alphaMode: 'opaque' })
   const target = offscreen
     ? device.createTexture({ size: [canvas.width, canvas.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC })
@@ -264,6 +311,17 @@ export async function createGpuSolver(scene, canvas, opts = {}) {
     primitive: { topology: 'triangle-list' },
   })
   const expBuf = buf(16, GPUBufferUsage.UNIFORM | CD)
+  // Any shader or buffer that failed to build shows up here: throw, so the
+  // page falls back to the CPU instead of showing a black box.
+  for (let k = 0; k < 3; k++) {
+    const err = await device.popErrorScope()
+    if (err) {
+      destroyed = true
+      device.destroy()
+      throw new Error(err.message)
+    }
+  }
+  device.addEventListener('uncapturederror', (e) => console.error('WebGPU:', e.error.message))
   let accum = null
   let toneB = null
   function ensureAccum() {
@@ -438,6 +496,7 @@ export async function createGpuSolver(scene, canvas, opts = {}) {
     for (const b of [posBuf, velBuf, colBuf, gridBuf, accBuf, paramBuf, camBuf, expBuf]) b.destroy()
     if (accum) accum.destroy()
     if (target) target.destroy()
+    destroyed = true
     device.destroy()
   }
 
