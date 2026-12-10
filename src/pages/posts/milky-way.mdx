@@ -1,0 +1,328 @@
+---
+layout: ../../layouts/Post.astro
+title: 'From two stars to a million: building the Milky Way'
+description: 'I wrote a galaxy simulator from scratch. It broke four times on the way, and the last break is the one astronomers hit too.'
+kicker: 'Gravity · N-body simulation · WebGPU'
+date: 'December 2026'
+readingTime: '25 minute read, 10 simulations'
+---
+
+import TwoBodySim from '../../components/TwoBodySim.jsx'
+import CodeStepper from '../../components/CodeStepper.jsx'
+import IntegratorDuel from '../../components/IntegratorDuel.jsx'
+import SofteningSim from '../../components/SofteningSim.jsx'
+import BarnesHutSim from '../../components/BarnesHutSim.jsx'
+import GalaxySim from '../../components/GalaxySim.jsx'
+
+Below is a galaxy built the way you'd build one if you only trusted your eyes: every star, every bit of gas, placed where we see it, moving at the speeds we measure. Watch the outside of it.
+
+<GalaxySim
+  client:visible
+  preset="hook"
+  title="A Milky Way made of what we can see"
+  caption="Each particle stands in for about a million suns. They are set moving at the Milky Way's measured speeds. Within a few hundred million years the outer disk is flying off into space. The button adds back something we can't see."
+/>
+
+It flies apart. The stars are moving too fast for the gravity of everything that's visibly there to hold them. Press the button and it holds together. This post is about how I got to the point where I could trust that result: what I built, step by step, the four times it broke, and what each fix taught me.
+
+This started as [a Python project](https://github.com/k4ranC/n-body-gravity-simulator), a pygame window with a solar system in it. Everything here is a rewrite in JavaScript so it can run in your browser, and the last part runs on your graphics card. Every simulation on this page is live: change things, break them.
+
+## <span class="num">01</span>Two stars and one rule
+
+The whole simulation rests on one law. Two masses pull on each other with a force proportional to both masses and falling off with the square of the distance between them:
+
+$$
+F = \frac{G\, m_1 m_2}{r^2}
+$$
+
+As a vector, the acceleration of body $i$ caused by body $j$ points from $i$ to $j$:
+
+$$
+\vec a_i = G\, m_j\, \frac{\vec r_j - \vec r_i}{|\vec r_j - \vec r_i|^3}
+$$
+
+(The cube on the bottom is the square from Newton's law times one more $|\vec r|$ to turn the direction vector into a unit vector.)
+
+That's the only physics in the simulation. Everything else, orbits, spiral arms, colliding galaxies, comes out of applying that rule over and over. Two numbers are worth knowing before we go on. A body at distance $r$ from a mass $M$ moves in a circle if its speed is exactly
+
+$$
+v_\text{circ} = \sqrt{\frac{GM}{r}}
+$$
+
+and it escapes for good if it's faster than $v_\text{esc} = \sqrt{2GM/r}$, about 41% more. Anything in between is an ellipse.
+
+<TwoBodySim client:visible />
+
+Try the presets, then drag your own. Give the blue star nearly the same mass as the yellow one and you'll see they both orbit a point between them, the centre of mass, which never moves.
+
+## <span class="num">02</span>The rule as code
+
+A computer can't move things continuously; it moves them in small jumps of time $\Delta t$. My first version did the most obvious thing for each step: work out every star's acceleration, move each star along its current velocity, then update the velocity with the acceleration. That method is called Euler's method:
+
+$$
+\begin{aligned}
+\vec x_{n+1} &= \vec x_n + \vec v_n\, \Delta t \\
+\vec v_{n+1} &= \vec v_n + \vec a(\vec x_n)\, \Delta t
+\end{aligned}
+$$
+
+Here are three equal stars on the figure-eight orbit discovered by Cris Moore in 1993 and proven to exist by Chenciner and Montgomery in 2000. Step through it and watch the code run line by line.
+
+<CodeStepper client:visible />
+
+The force part is two loops: for every star, add up the pull of every other star. With $N$ stars that's $N(N-1)/2$ pairs per step, which will matter a lot later. In Python the same thing fits in four lines with numpy, by computing all the pairs at once as a big array.
+
+If you left it running, the figure eight slowly stopped being a figure eight. That's the first break.
+
+## <span class="num">03</span>Break 1: the disk leaks outward
+
+I set up a disk of stars on perfect circular orbits around a heavy centre and ran it. Every orbit got slightly bigger. After a few dozen orbits the disk had puffed up to twice its size. Nothing physical was doing that: there was no force pushing outward.
+
+<IntegratorDuel client:visible />
+
+The problem is Euler's method itself. Picture a star on a circular orbit. Each step it moves along its velocity in a straight line, a tangent to the circle, which always lands it slightly outside the circle. Then its velocity gets bent by an amount that's correct for where it *was*, not where it is now. For a circular orbit with angular speed $\omega$, each step multiplies the speed by
+
+$$
+\sqrt{1 + (\omega\, \Delta t)^2}
+$$
+
+so the energy grows every single step, and the error never cancels out. Smaller time steps only slow the leak down.
+
+The fix is surprisingly small. Swap the two lines, so the velocity gets updated first and the position moves with the *new* velocity:
+
+$$
+\begin{aligned}
+\vec v_{n+1} &= \vec v_n + \vec a(\vec x_n)\, \Delta t \\
+\vec x_{n+1} &= \vec x_n + \vec v_{n+1}\, \Delta t
+\end{aligned}
+$$
+
+This is semi-implicit, or symplectic, Euler. Its energy still wobbles, but the wobble doesn't grow: it is exactly conserving a slightly different energy that stays close to the real one. That property, being *symplectic*, is the thing that matters for running orbits for billions of years.
+
+The method I ended up using is **leapfrog**, also called kick-drift-kick. It splits the velocity update in two halves around the move:
+
+$$
+\begin{aligned}
+\vec v_{n+\frac12} &= \vec v_n + \tfrac12\, \vec a(\vec x_n)\, \Delta t &&\text{kick} \\
+\vec x_{n+1} &= \vec x_n + \vec v_{n+\frac12}\, \Delta t &&\text{drift} \\
+\vec v_{n+1} &= \vec v_{n+\frac12} + \tfrac12\, \vec a(\vec x_{n+1})\, \Delta t &&\text{kick}
+\end{aligned}
+$$
+
+It's symplectic like the swapped version, but it's also symmetric in time: run it backwards and you retrace your steps exactly. That makes it second-order accurate, so halving $\Delta t$ cuts the error by four instead of two. And it costs nothing extra, because the acceleration at the end of one step is reused at the start of the next. My original Python version already used leapfrog, but it rebuilt the tree and recomputed every force twice per step. Reusing them made a 400-body step about 1.6 times faster.
+
+<div class="issue">
+<p>Measured in the test suite: ten orbits at $\Delta t = 0.05$ (about 13 steps per orbit). Euler gained more than 10% energy and the orbit's radius grew by over 20%. Leapfrog's energy error stayed below 0.01%.</p>
+</div>
+
+## <span class="num">04</span>Break 2: stars shot out like bullets
+
+With leapfrog working I moved to a disk of 2,000 stars that all pull on each other, around a smooth central bulge. Every so often a star would suddenly leave the galaxy at an absurd speed, like a bullet. Turn the softening off below and count them.
+
+<SofteningSim client:visible />
+
+Newton's law has a problem at short range: as $r \to 0$ the force goes to infinity. Real stars almost never get close enough for that to matter. A simulation star does, because of two things.
+
+First, each of my "stars" isn't a star. A galaxy has a few hundred billion stars, and I have thousands, so each simulation particle stands for a cloud of millions of stars. Two clouds passing through each other don't slingshot like two point masses would.
+
+Second, the time step. If two stars get very close between steps, the code sees one enormous acceleration and applies it for a whole $\Delta t$, a far bigger kick than the real, brief encounter would give. That's the bullet.
+
+The standard fix is **gravitational softening**: add a small length $\varepsilon$ inside the distance, so the force stays finite:
+
+$$
+\vec a_i = G \sum_{j \ne i} m_j\, \frac{\vec r_j - \vec r_i}{\left(|\vec r_j - \vec r_i|^2 + \varepsilon^2\right)^{3/2}}
+$$
+
+Far away ($r \gg \varepsilon$) this is just Newton's law. Up close it behaves like the pull of a fuzzy ball instead of a point, which is exactly what each particle represents.
+
+<div class="issue">
+<p>Over 1,500 steps of the disk above at $\Delta t = 0.004$: with no softening, 533 of the 2,000 stars ended up faster than escape speed. With $\varepsilon = 0.01$, none did, and the run cost exactly the same.</p>
+</div>
+
+The time step and the softening are linked: a star moving at speed $v$ should cross the softening length in several steps, $\Delta t \lesssim \varepsilon / v$. If you push $\Delta t$ up in the sim above, the bullets come back even with softening on.
+
+## <span class="num">05</span>Break 3: too slow
+
+2,000 stars ran smoothly. 20,000 didn't. Direct summation computes every pair, so ten times the stars means a hundred times the work: $O(N^2)$. A million stars would need half a trillion force calculations per step.
+
+The fix comes from a simple observation. A distant cluster of a thousand stars pulls on you almost exactly like a single star with all their mass, sitting at their centre of mass. The **Barnes-Hut** algorithm (1986) builds that idea into a tree:
+
+1. Put all the stars in one big square. Split any square with more than one star in it into four, and repeat. Each square records its total mass and centre of mass.
+2. To find the force on a star, start at the biggest square. If the square is small compared with its distance, $s / d < \theta$, use its total mass as one point. Otherwise open it and look at its four children.
+
+The opening angle $\theta$ is the knob between speed and accuracy. Each star ends up interacting with about $\log N$ squares instead of $N$ stars, so the total cost is $O(N \log N)$.
+
+<BarnesHutSim client:visible />
+
+Press "Time it on my computer" to see both methods race on your machine. Each time $N$ doubles, the direct sum takes about four times longer and the tree a bit over twice as long. One thing surprised me: below roughly 1,500 stars, the direct sum wins. Building the tree has a fixed cost, and for small $N$ it's cheaper to just do all the pairs. At 16,000 stars the tree was about six times faster in my tests.
+
+<div class="issue">
+<p>My Python quadtree crashed with a recursion error whenever two bodies landed on exactly the same spot: the tree kept splitting the square forever trying to separate them. Both versions now stop splitting at a maximum depth and let the two share a cell.</p>
+</div>
+
+### The jump to the GPU
+
+Barnes-Hut got me to tens of thousands of stars on the CPU. For a million I moved the work to the graphics card with WebGPU, and changed method again. Trees are awkward on a GPU, which wants thousands of threads doing identical work. So the galaxy-scale simulations use a **particle-mesh** method:
+
+1. **Deposit:** spread each star's mass over the four nearest cells of a grid (96 × 96 cells, about 0.7 kpc each).
+2. **Mesh force:** every cell pulls on every other cell, softened by one cell size.
+3. **Interpolate:** each star reads its acceleration back from its four nearest cells.
+4. **Kick and drift:** the leapfrog update.
+
+The expensive part, step 2, depends on the number of cells, not the number of stars. A 96 × 96 grid is 85 million cell pairs per step whether there are ten thousand stars or a million. Each stage is a compute shader running one GPU thread per star or per cell.
+
+<div class="issue">
+<p>Step 1 needs many threads adding mass into the same cell at the same time, which requires atomic addition. WGSL, the WebGPU shader language, only has atomic addition for integers. So each star's mass is split into 256 integer units, added atomically, and converted back to a float in the next stage. Even with a million stars in a single cell, that can't overflow a 32-bit integer.</p>
+</div>
+
+To check the GPU code I run the same galaxy on the CPU version of the same algorithm and compare. After 20 steps of a 20,000-star galaxy, the positions agree to within 0.0001 kpc on average, the difference you'd expect from 32-bit against 64-bit arithmetic.
+
+## <span class="num">06</span>Break 4: the real Milky Way flies apart
+
+Now for the real galaxy. I built a model Milky Way from published numbers, in units of kiloparsecs (1 kpc ≈ 3,260 light years), km/s and $10^{10}$ solar masses:
+
+| Part | Mass | Shape |
+| --- | --- | --- |
+| Stellar disk | $5 \times 10^{10}\,M_\odot$ | exponential, scale length 2.6 kpc |
+| Central bulge | $1.5 \times 10^{10}\,M_\odot$ | Hernquist sphere, scale 0.6 kpc |
+
+Then I gave the stars the speeds we actually measure. In 2019, Eilers and colleagues used about 23,000 red giant stars with Gaia data to measure how fast the Milky Way rotates between 5 and 25 kpc from the centre. The answer: about 229 km/s at the Sun's distance (8.1 kpc), and almost flat all the way out, falling by only 1.7 km/s per kpc.
+
+That's what broke the galaxy at the top of this page. If the disk and bulge were all there was, the speed should fall off like $\sqrt{GM/r}$ once you're outside most of the mass. In my model, the visible matter alone gives 181 km/s at the Sun's distance and 121 km/s at 20 kpc. The real stars at 20 kpc are moving at 208 km/s, well past what the visible matter can hold onto.
+
+Slide the halo up below and compare the three curves: what's measured, what the stars in the simulation are doing, and what the gravity in the simulation can support.
+
+<GalaxySim
+  client:visible
+  preset="darkmatter"
+  title="Break 4: the rotation curve"
+  caption="Stars start with the measured speeds. With no halo, gravity (yellow) can't hold them, so the simulated stars (blue dots) slow down as the disk flies outward. At 100% the gravity curve sits on the measured one and the disk stays put."
+/>
+
+The missing ingredient is a **dark matter halo**: a roughly spherical cloud of mass that doesn't emit light, surrounding the whole galaxy. I modelled it as a Plummer sphere, whose pull at radius $r$ is
+
+$$
+a_\text{halo}(r) = \frac{G M_h\, r}{\left(r^2 + a^2\right)^{3/2}}
+$$
+
+and fitted its two numbers to the Gaia curve. The total speed squared is the sum of each part's contribution:
+
+$$
+v_\text{circ}^2(r) = v_\text{disk}^2 + v_\text{bulge}^2 + v_\text{halo}^2
+$$
+
+I did the fit twice, once in JavaScript for the page and once independently in Python with numpy, and both landed on the same halo: scale 12 kpc, matching the measured curve to about 5 km/s.
+
+![Rotation curve of the model Milky Way: visible matter alone peaks at 190 km/s and falls to 120 km/s by 20 kpc, while the measured curve stays between 235 and 205 km/s. Adding the fitted halo brings the total onto the measurements.](/figures/rotation_curve.png)
+
+<div class="issue">
+<p>My first halo had a scale of 15 kpc. Its rotation curve kept rising to 250 km/s at 15 to 20 kpc, where the measured one is falling through 215. Refitting gave a scale of 12 kpc and a slightly heavier bulge, which matches the measurements to within 5 km/s on average between 5 and 22 kpc.</p>
+<p>Before that, the disk was providing no gravity at all. I'd measured its pull with the wrong sign, and the code clamped the negative result to zero. Printing each part's contribution to the rotation curve separately is what caught it.</p>
+</div>
+
+<div class="finding">
+<p>To match the measured speeds, the halo needs $13 \times 10^{10}\,M_\odot$ inside 20 kpc, against $6.5 \times 10^{10}\,M_\odot$ of stars. About two thirds of the mass holding the inner Milky Way together is something we can't see. This is the same argument Vera Rubin and Kent Ford made from the rotation of other galaxies in the 1970s, and it's still one of the strongest pieces of evidence for dark matter.</p>
+<p>A fair caveat: a flat rotation curve says there's more gravity than visible mass explains. It doesn't by itself say the extra gravity is from unseen mass. The main alternative, MOND, changes the law of gravity at very low accelerations instead and fits galaxy rotation curves well. It struggles with other evidence, like galaxy clusters and the Bullet Cluster, which is why most astronomers favour dark matter.</p>
+</div>
+
+## <span class="num">07</span>Spiral arms nobody drew
+
+With the halo in place I set up a calmer disk, gave it a little random motion and ran it. Nothing in the code mentions spirals. Within a few hundred million years, arms appear anyway.
+
+<GalaxySim
+  client:visible
+  preset="spiral"
+  title="Spiral arms from nothing"
+  caption="Up to 150,000 stars that start as a smooth, featureless disk. Press 'Paint a patch red' and follow those stars: the patch shears out and wraps around, while the arms keep their shape. The arms aren't made of the same stars over time."
+/>
+
+The red patch shows the most important thing about spiral arms. Inner stars orbit faster than outer ones, so any group of stars gets sheared into a thinner and thinner spiral and would wind up completely in a few orbits. This is the **winding problem**: if arms were fixed groups of stars, real galaxies would have tightly wound arms by now, and they don't.
+
+Arms are better thought of as waves, places where stars bunch up and slow down as they pass through, like a traffic jam that stays roughly in place while cars move through it. In a disk like this one they grow from small random clumps: the disk's own gravity pulls slightly denser regions together, and the shear stretches them into arms. How strongly this happens depends on Toomre's stability parameter,
+
+$$
+Q = \frac{\sigma_R\, \kappa}{3.36\, G\, \Sigma}
+$$
+
+which compares the stars' random speeds $\sigma_R$ and the disk's natural oscillation frequency $\kappa$ (both stabilising) with the disk's surface density $\Sigma$ (destabilising). Below $Q \approx 1$ the disk breaks up; well above it, nothing much grows. This disk starts at $Q = 1$.
+
+<div class="issue">
+<p>My first attempt showed no arms at all: 20,000 stars on a 48 × 48 grid. The grid cells were 1.5 kpc across, as wide as the arms I was hoping to see, so the arms were smoothed away before they could grow. A finer grid, more stars, a slightly heavier disk and a slightly cooler one ($Q = 1$) brought them out.</p>
+</div>
+
+<div class="finding">
+<p>Use the disk mass slider. A light disk inside a heavy halo makes many thin, patchy arms. A heavier disk makes fewer, bolder arms. Real galaxies show both, and the number of arms is one of the ways astronomers estimate how much of a galaxy's inner mass is in stars rather than dark matter.</p>
+</div>
+
+## <span class="num">08</span>A million stars
+
+Here's the full thing. On a recent laptop or desktop with WebGPU, pick a million.
+
+<GalaxySim
+  client:visible
+  preset="million"
+  title="A million stars"
+  caption="Each step deposits a million stars on a 128 × 128 grid, works out the pull between every pair of cells (268 million pairs) and moves every star. If your browser has no WebGPU, this runs a 20,000-star version on the CPU instead."
+/>
+
+A million sounds like a lot, but the Milky Way has 100 to 400 billion stars, so each particle here still stands for around a hundred thousand of them. Research simulations use billions of particles, adaptive time steps and tree or Fourier-transform methods on supercomputers. The physics in them is the same one rule from the start of this post.
+
+## <span class="num">09</span>Andromeda
+
+The Andromeda galaxy is 770 kpc away and approaching us at about 110 km/s. For a decade, Hubble measurements said a head-on collision in about 4.5 billion years was all but certain. In 2025, a study combining Hubble and Gaia data ran 100,000 simulations including the gravity of other nearby galaxies, and found only about a 50% chance of a merger in the next 10 billion years ([ESA](https://www.esa.int/Science_Exploration/Space_Science/Hubble_and_Gaia_revisit_fate_of_our_galaxy)). The biggest uncertainty is Andromeda's sideways speed, which is very hard to measure.
+
+That's the knob below. To keep it on screen, the two galaxies start 260 kpc apart instead of 770.
+
+<GalaxySim
+  client:visible
+  preset="andromeda"
+  title="The Milky Way meets Andromeda"
+  caption="The Milky Way (left, white) and Andromeda (right, warmer). A small sideways speed means a near head-on collision; push it up and they swing past each other first. Switch Andromeda to spin against the orbit and the long tidal tails mostly disappear."
+/>
+
+The long streams of stars flung out during the encounter are **tidal tails**. In 1972 Alar and Juri Toomre used one of the first galaxy simulations to show that the strange bridges and tails seen in pairs of real galaxies were produced by gravity alone, with no need for explosions or magnetic fields. You can reproduce their other finding here: tails are long when a galaxy's spin matches the direction of the encounter and weak when it spins against it.
+
+<div class="issue">
+<p>My dark matter halos are smooth shapes, not particles, so they passed straight through each other and kept oscillating forever. Real halos lose energy to each other through dynamical friction: the moving halo pulls a wake of dark matter behind it, and the wake pulls it back. I added that drag by hand while the halos overlap. It's the least physical part of this whole simulation, and it's flagged in the code.</p>
+</div>
+
+## <span class="num">10</span>What is paint, and what holds it together
+
+Everything that *moves* on this page is computed. The look isn't. Here's the spiral galaxy again with a switch.
+
+<GalaxySim
+  client:visible
+  preset="paint"
+  title="Paint off, paint on"
+  caption="With the paint off, every star is a plain white dot. Turn it on: stars get a colour from where they started (warm in the old crowded centre, bluer outside), a soft glow, and a brightness curve so the dense centre doesn't just turn white. None of that changes a single orbit."
+/>
+
+The colours are a nod to reality, since the centres of spiral galaxies really are dominated by older, redder stars, but in this simulation they're just a function of starting radius. Here's what else the simulation leaves out:
+
+- **Gas and star formation.** Real arms are lit up by young blue stars forming from gas that piles up in them. There's no gas here.
+- **A third dimension.** The disks are flat. Real disks have thickness, and the bulge and halo are three-dimensional.
+- **Resolution.** Softening and the grid smooth out everything smaller than about 0.7 kpc.
+- **A live halo.** The halo is a fixed shape, so it can't respond to the disk, form a bar with it or create real dynamical friction.
+
+And here's what I trust: the orbits, the energy conservation, the scaling of the methods, and the rotation curve, which is fitted to real measurements. The headline result holds up. The stars of the Milky Way are moving too fast for the matter we can see to hold them in, and a halo of about twice the visible mass fixes it.
+
+## How I know it's right
+
+Each piece has a test that runs on every change ([`tests/`](https://github.com/k4ranC/galaxy-blog/tree/main/tests)):
+
+- **Kepler's third law:** a circular two-body orbit returns to its start after $2\pi\sqrt{r^3/GM}$, to within 0.1%.
+- **Energy:** over ten orbits, Euler's energy grows by more than 10% and leapfrog's changes by under 0.01%.
+- **Momentum:** direct summation conserves total momentum to $10^{-10}$, because every pair force is applied equally and oppositely.
+- **Barnes-Hut accuracy:** at $\theta = 0.5$ the tree's forces are within 1% of the exact ones, using under a third of the interactions on 3,000 stars.
+- **GPU against CPU:** the WebGPU and CPU versions of the galaxy solver agree to 0.0001 kpc after 20 steps.
+
+The [Python version](https://github.com/k4ranC/n-body-gravity-simulator) has the same tests, plus the scripts that fit the halo to the Gaia data and produce the reference numbers quoted here.
+
+### Sources
+
+- Eilers, Hogg, Rix & Ness (2019), [The Circular Velocity Curve of the Milky Way from 5 to 25 kpc](https://arxiv.org/abs/1810.09466), ApJ 871, 120.
+- Barnes & Hut (1986), A hierarchical O(N log N) force-calculation algorithm, Nature 324, 446.
+- Toomre & Toomre (1972), Galactic Bridges and Tails, ApJ 178, 623.
+- Chenciner & Montgomery (2000), A remarkable periodic solution of the three-body problem, Annals of Mathematics 152, 881.
+- ESA (2025), [Hubble and Gaia revisit fate of our galaxy](https://www.esa.int/Science_Exploration/Space_Science/Hubble_and_Gaia_revisit_fate_of_our_galaxy).
+- Inspired by [Simulating the Milky Way in Rust](https://www.youtube.com/watch?v=Xs9i0h0zUIA) by 30 Degrees. All code and writing here are my own.

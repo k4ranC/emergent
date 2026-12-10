@@ -1,0 +1,15 @@
+---
+import Base from './Base.astro'
+const { frontmatter } = Astro.props
+---
+<Base title={frontmatter.title} description={frontmatter.description}>
+  <main class="post">
+    <p class="kicker">{frontmatter.kicker}</p>
+    <h1>{frontmatter.title}</h1>
+    <p class="dek">{frontmatter.description}</p>
+    <p class="meta">{frontmatter.date} · {frontmatter.readingTime}</p>
+    <article>
+      <slot />
+    </article>
+  </main>
+</Base>
