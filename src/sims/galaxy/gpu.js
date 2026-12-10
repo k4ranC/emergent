@@ -361,7 +361,7 @@ export async function createGpuSolver(scene, canvas, opts = {}) {
     cam[2] = (2 * view.zoom) / w
     cam[3] = (2 * view.zoom) / h
     cam[4] = Math.cos(view.tilt)
-    cam[5] = (view.paint ? 1.6 : 0.75) * (2 / h) * (window.devicePixelRatio || 1)
+    cam[5] = (view.paint ? 1.6 : 0.75) * (view.size ?? 1) * (2 / h) * (window.devicePixelRatio || 1)
     cam[6] = view.bright
     cam[7] = view.paint ? 1 : 0
     device.queue.writeBuffer(camBuf, 0, cam)

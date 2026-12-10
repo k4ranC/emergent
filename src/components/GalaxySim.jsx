@@ -119,8 +119,19 @@ export default function GalaxySim({ preset = 'spiral', title, caption }) {
       zoom: (c.width / cfg.viewKpc) * zoomF,
       tilt,
       paint,
-      bright: be.current.kind === 'gpu' ? Math.min(0.6, 2500 / be.current.scene.n) : Math.min(1, 1500 / be.current.scene.n),
-      exposure: 2.5,
+      // Each star's brightness is set so the whole galaxy looks right at the
+      // default zoom. Zooming in by f spreads the same stars over f² more
+      // screen area, so without this the picture got dimmer the closer you
+      // looked. Sprites grow a little with zoom so single stars stay visible,
+      // and brightness scales by f² / size² to keep the surface brightness
+      // the same, capped so a lone star never blows out to white.
+      ...(() => {
+        const size = Math.min(2.4, Math.max(1, Math.pow(zoomF, 0.4)))
+        const gpu = be.current.kind === 'gpu'
+        const base = (gpu ? 6000 : 2000) / be.current.scene.n
+        return { size, bright: Math.min(gpu ? 0.35 : 1, (base * zoomF * zoomF) / (size * size)) }
+      })(),
+      exposure: 3,
     }
   }
 
