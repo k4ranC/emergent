@@ -1,0 +1,334 @@
+---
+layout: ../../layouts/Post.astro
+title: 'Why be nice? How trust evolves'
+description: "Why would anyone be nice when cheating pays? I rebuilt a famous computer tournament to find out. Nice strategies win, until people start making mistakes."
+summary: 'Tit for Tat, Axelrod’s tournament, what a 1% error rate does to trust, and cooperation that survives with no memory at all.'
+kicker: 'Game theory · Evolution · Simulation'
+date: 'December 2026'
+published: '2026-12-11'
+readingTime: '15 minute read, 12 simulations'
+tags: ['game-theory', 'emergence']
+cover: '/covers/trust.jpg'
+---
+
+import PlayStranger from '../../sims/trust/PlayStranger.jsx'
+import PayoffMatrix from '../../sims/trust/PayoffMatrix.jsx'
+import MatchViewer from '../../sims/trust/MatchViewer.jsx'
+import TournamentSim from '../../sims/trust/TournamentSim.jsx'
+import EvolutionSim from '../../sims/trust/EvolutionSim.jsx'
+import SpatialSim from '../../sims/trust/SpatialSim.jsx'
+
+Let's start with a game. You'll play ten rounds against a stranger. Each round, you both secretly pick one of two moves: **cooperate** or **defect** (betray). Then the moves are revealed and you both get points.
+
+<PlayStranger client:visible />
+
+Here's the catch. In any single round, defecting gets you more points than cooperating, whatever the stranger does. But if you both think that way, you both get 1 point a round, when you could both have had 3.
+
+This is the **Prisoner's Dilemma**: doing what's best for yourself leaves you both worse off. It turns up everywhere, from two shops deciding whether to start a price war, to countries deciding whether to cut emissions, to flatmates deciding whether to wash up.
+
+So why does anyone cooperate? In 1980 a political scientist called Robert Axelrod tested this with code. He ran a tournament where computer programs played this game against each other. The winner was four lines long.
+
+In this post I rebuild his tournament, then let the strategies evolve, and see what breaks. Every simulation on the page is live, so play with them.
+
+## <span class="num">01</span>One round of the game
+
+There are four possible outcomes, and each one gets a letter:
+
+| | They cooperate | They defect |
+| --- | --- | --- |
+| **You cooperate** | 3 points (**R**, the reward) | 0 points (**S**, the sucker's payoff) |
+| **You defect** | 5 points (**T**, the temptation) | 1 point (**P**, the punishment) |
+
+Those are the numbers Axelrod used. Two things make this a dilemma:
+
+1. **Defecting always pays more in a single round.** If they cooperate, you get 5 instead of 3. If they defect, you get 1 instead of 0.
+2. **But both cooperating is the best result for the pair.** Two cooperators get 6 points between them. Any other outcome gives less.
+
+<PayoffMatrix client:visible />
+
+<div class="keyterm">
+<p>A <strong>Nash equilibrium</strong> is an outcome where neither player can do better by changing only their own move. It's the outlined cell above. Here it's both defecting, which is the worst total of all four.</p>
+</div>
+
+So if you only play once, the "rational" move is to defect. Try dragging T (the temptation) below R (the reward). Now cooperating pays more for each player, and the dilemma disappears.
+
+<details class="deeper">
+<summary>Go deeper: the exact conditions</summary>
+<div>
+
+Any four numbers make a Prisoner's Dilemma if
+
+$$
+T > R > P > S \qquad\text{and}\qquad 2R > T + S
+$$
+
+The first condition says that defecting always pays more. The second says two players who both cooperate do better than two players who take turns exploiting each other. The checklist under the table tests both conditions as you move the sliders.
+
+</div>
+</details>
+
+## <span class="num">02</span>Playing again changes everything
+
+Real life isn't one round. If you'll meet someone again, how you treat them today changes how they treat you tomorrow. So instead of one move, each player now needs a **strategy**: a rule that looks at what's happened so far and decides the next move.
+
+The winner of Axelrod's tournament was called **Tit for Tat**. It's this simple:
+
+```js
+// cooperate on the first round, then copy whatever they did last round
+const titForTat = (mine, theirs) => (theirs.length === 0 ? 'C' : theirs.at(-1))
+```
+
+A match is just a loop. Each round we ask both strategies for a move, add up the points, and remember the moves:
+
+```js
+for (let t = 0; t < rounds; t++) {
+  const a = playerA.move(historyA, historyB)
+  const b = playerB.move(historyB, historyA)
+  scoreA += payoff(a, b)
+  scoreB += payoff(b, a)
+  historyA.push(a)
+  historyB.push(b)
+}
+```
+
+I wrote eleven strategies. Here are the important ones:
+
+| Strategy | How it plays |
+| --- | --- |
+| Tit for Tat | Cooperates first, then copies your last move |
+| Always Defect | Never cooperates |
+| Always Cooperate | Never defects |
+| Grim Trigger | Cooperates until you defect once, then never forgives |
+| Generous Tit for Tat | Like Tit for Tat, but lets one defection in three go |
+| Pavlov | Keeps its move if the last round went well, switches if it went badly |
+
+There are five more, including Random and a sneaky one called Prober. In the tournament below, hover over any strategy's button to see how it plays.
+
+<MatchViewer client:visible a="tft" b="alld" />
+
+Look at Tit for Tat against Always Defect. Tit for Tat gets exploited once in round one, then defects for the rest of the match. It loses 199 to 204.
+
+In fact, **Tit for Tat can never beat anyone in a single match.** The best it can do is draw. Keep that in mind, because it still wins the tournament.
+
+## <span class="num">03</span>Axelrod's tournament
+
+Axelrod asked experts in maths, economics and psychology to send in programs. Every program played every other program, plus a copy of itself, for 200 rounds. The program with the highest total won.
+
+Tit for Tat won. He ran it again with 62 entries, and everybody knew the first result. Tit for Tat won again.
+
+My version works the same way. Each pair of strategies plays ten matches, and the score is the average points per round. A score of 3 means steady cooperation, and 1 means steady defection.
+
+<TournamentSim client:visible />
+
+The top four are all **nice** strategies, which means they're never the first to defect. Always Defect comes last, even below Random. Try removing some strategies with the buttons and watch the order change. How well a strategy does depends on who else is playing.
+
+<div class="issue">
+<p>My first version played each pair only once. Some strategies use chance, so the winner changed every time I reran it. Now each pair plays ten matches, and the page uses a fixed random seed so everyone sees the same result. The top few are still close, so press Rerun a few times to see the order wobble.</p>
+</div>
+
+<div class="finding">
+<p>Axelrod found the winners shared four traits:</p>
+<ul>
+<li><strong>Nice:</strong> never defect first.</li>
+<li><strong>Retaliating:</strong> hit back straight away, so nobody can exploit you for long.</li>
+<li><strong>Forgiving:</strong> go back to cooperating once the other player does.</li>
+<li><strong>Clear:</strong> be simple, so the other player can work out how you play.</li>
+</ul>
+<p>Tit for Tat wins without beating anyone, because it gets lots of other strategies to cooperate with it. Always Defect wins nearly every match and still finishes last.</p>
+</div>
+
+## <span class="num">04</span>What goes wrong: mistakes
+
+Axelrod's programs never made mistakes, but people do. A message gets lost, or someone means to be kind and it comes out wrong. So I added **noise**: every move has a small chance of being flipped by accident.
+
+Here are two Tit for Tats with a 5% chance of a mistake on each move:
+
+<MatchViewer
+  client:visible
+  a="tft"
+  b="tft"
+  noise={0.05}
+  title="Two Tit for Tats that make mistakes"
+  caption="A white outline marks a move that came out wrong. After one accident, the two players punish each other back and forth, until another accident ends the feud. Press Replay to see different runs."
+/>
+
+One accidental defection starts a feud. The other player punishes it, the first player punishes the punishment, and so on. It only stops when another accident happens to break the cycle.
+
+Here's the average score per round when a strategy plays a copy of itself (50 matches of 200 rounds each):
+
+| Strategy | No mistakes | 1% mistakes | 5% mistakes |
+| --- | --- | --- | --- |
+| Tit for Tat | 3.00 | 2.53 | 2.27 |
+| Generous Tit for Tat | 3.00 | 2.97 | 2.86 |
+| Pavlov | 3.00 | 2.94 | 2.78 |
+| Grim Trigger | 3.00 | 1.49 | 1.25 |
+
+The **forgiving** strategies cope best. Generous Tit for Tat sometimes lets a defection go, which ends the feud. Grim Trigger never forgives, so one mistake ruins the whole match.
+
+<details class="deeper">
+<summary>Go deeper: why forgive exactly one time in three?</summary>
+<div>
+
+If you forgive too often, people can exploit you. If you forgive too rarely, feuds last forever. Molander (1985) worked out the most forgiving Tit for Tat can be before it becomes worth exploiting:
+
+$$
+\min\left(1 - \frac{T - R}{R - S},\ \frac{R - P}{T - P}\right)
+$$
+
+With Axelrod's numbers that's $\min(1/3, 1/2) = 1/3$.
+
+</div>
+</details>
+
+<TournamentSim
+  client:visible
+  noise={0.05}
+  title="The same tournament, with 5% mistakes"
+  caption="Move the slider between no mistakes and lots of them. With mistakes, Tit for Tat drops down the table and the forgiving strategies stay on top."
+/>
+
+## <span class="num">05</span>Evolution
+
+So far each strategy has played against a fixed set of opponents. In nature the mix changes over time. Strategies that score well spread, perhaps because they have more offspring or because people copy them. Strategies that score badly die out.
+
+That makes things more interesting. A strategy that does well by exploiting easy targets stops doing well once there are no easy targets left.
+
+I model this with one simple rule. Each **generation**, a strategy's share of the population grows if it scored above the average and shrinks if it scored below.
+
+<details class="deeper">
+<summary>Go deeper: the replicator equation</summary>
+<div>
+
+Say strategy $i$ makes up a fraction $x_i$ of the population. Its score against a random member of the population is
+
+$$
+f_i = \sum_j x_j A_{ij}
+$$
+
+where $A_{ij}$ is how well $i$ scores against $j$, taken from the tournament. Each generation, its share is multiplied by how much better than average it did:
+
+$$
+x_i' = x_i \,\frac{f_i}{\bar f}, \qquad \bar f = \sum_k x_k f_k
+$$
+
+This is called the **replicator equation**.
+
+</div>
+</details>
+
+Let's start with 50% Always Cooperate, 45% Always Defect and just 5% Tit for Tat:
+
+<EvolutionSim
+  client:visible
+  entrants={['tft', 'alld', 'allc']}
+  shares={{ tft: 0.05, alld: 0.45, allc: 0.5 }}
+  title="A few Tit for Tats"
+  caption="Each coloured band shows how much of the population uses that strategy. The line underneath shows the average score. Always Defect grows at first by exploiting the cooperators. Once they're gone it has nobody left to exploit, and Tit for Tat takes over."
+/>
+
+The defectors win at first and then lose, because their success wipes out the people they were living off.
+
+Now run exactly the same start, but give everyone a 5% chance of making mistakes:
+
+<EvolutionSim
+  client:visible
+  entrants={['tft', 'alld', 'allc']}
+  shares={{ tft: 0.05, alld: 0.45, allc: 0.5 }}
+  noise={0.05}
+  title="The same start, with mistakes"
+  caption="Now Tit for Tat keeps getting into feuds with itself, so it scores less. That's not enough to beat Always Defect, which takes over."
+/>
+
+<div class="issue">
+<p>In my first version, a strategy that reached 0% could never come back, because a share grows in proportion to its size. That isn't realistic, since new people and new ideas keep arriving. So I added <strong>newcomers</strong>: each generation, a tiny fraction of the population switches to a random strategy. The Newcomers slider controls it.</p>
+</div>
+
+With both mistakes and newcomers, the story never settles down:
+
+<EvolutionSim
+  client:visible
+  entrants={['tft', 'alld', 'allc']}
+  shares={{ tft: 0.45, alld: 0.1, allc: 0.45 }}
+  noise={0.05}
+  mutation={0.002}
+  title="Cycles of trust"
+  caption="Watch it go round in cycles. Tit for Tat drives out the defectors. In peaceful times, Always Cooperate does slightly better because it never gets into feuds, so it spreads. Once there are lots of trusting cooperators, defectors move in and get rich. Then Tit for Tat comes back."
+/>
+
+<div class="finding">
+<p>Cooperation can win, but with mistakes in the game it doesn't last forever. The cycle goes:</p>
+<p><strong>Retaliators keep cheats out → in peaceful times, blind trust spreads → blind trust lets cheats back in → retaliators return.</strong></p>
+<p>Researchers Nowak and Sigmund found the same cycle in their simulations in the early 1990s.</p>
+</div>
+
+Finally, here are all eleven strategies at once:
+
+<EvolutionSim
+  client:visible
+  entrants={['tft', 'alld', 'allc', 'grim', 'pavlov', 'gtft', 'tf2t', 'stft', 'joss', 'prober', 'random']}
+  noise={0.05}
+  mutation={0.001}
+  title="Everyone at once"
+  caption="With 5% mistakes, Generous Tit for Tat ends up with about 90% of the population. Set mistakes to 0% and press Restart, and several nice strategies end up sharing the population, because without mistakes they all behave the same."
+/>
+
+## <span class="num">06</span>Trust with no memory at all
+
+Every strategy so far needs memory, because it has to remember what you did last time. In 1992 Martin Nowak and Robert May asked whether cooperation could survive among players with no memory at all. Each player either always cooperates or always defects.
+
+If everyone meets everyone at random, the answer is no, and the defectors win. But Nowak and May put the players on a **grid**. Each generation:
+
+1. Every player plays one round with each of their 8 neighbours.
+2. Every player looks around and copies whichever neighbour (or itself) scored the most.
+
+There's one setting, the **temptation** $b$: how many points a defector gets for exploiting a cooperator. A cooperator gets 1 point from each cooperating neighbour.
+
+<SpatialSim client:visible />
+
+At $b = 1.65$, starting with 10% defectors scattered around, about two thirds of the grid stays cooperative. Cooperators survive in **clumps**. A cooperator inside a clump only meets other cooperators, so it scores well, and the players at the edge copy it. Push $b$ up and the clumps shrink. At $b = 2$ the defectors take over.
+
+Now start with just one defector in the middle:
+
+<SpatialSim
+  client:visible
+  b={1.85}
+  start="one"
+  title="One defector"
+  caption="The pattern grows from a single cell and stays perfectly symmetric, because the rules treat every direction the same. Yellow cells have just switched to defecting, and green ones have just switched back."
+/>
+
+<div class="finding">
+<p>The pattern never repeats, and neither side ever wins. Nowak and May found that the share of cooperators settles at about 31.8%. Mine settles at 31.2%.</p>
+<p>Nobody here remembers anything. <strong>Living near your friends does the job that memory did in Axelrod's tournament.</strong></p>
+</div>
+
+Click on the grid to drop defectors into a cooperative area, and see how high $b$ has to be before they spread.
+
+## <span class="num">07</span>What this does and doesn't show
+
+These are simple models, and they leave a lot out:
+
+- **Everyone gets the same points.** In real life the stakes differ between people and change over time.
+- **Strategies don't learn.** Each player is fixed; only the numbers of each strategy change.
+- **The population is huge.** In a small group, luck alone can wipe out a strategy.
+
+Still, the main lesson holds up. When you'll meet people again, it pays to be **nice, to hit back, and to forgive**. And in a world where people make mistakes, you need to forgive more.
+
+## How I know it's right
+
+Each part has an automatic test ([`tests/trust.test.mjs`](https://github.com/k4ranC/emergent/blob/main/tests/trust.test.mjs)) that runs on every change:
+
+- **Tit for Tat against Always Defect** scores exactly 199 to 204, the same as working it out by hand.
+- **Mistakes:** two Tit for Tats drop from 3.00 to under 2.6 a round at 1% mistakes, while Generous Tit for Tat stays above 2.8 at 5%.
+- **The tournament:** with no mistakes, the top four are all nice and Always Defect comes last.
+- **Evolution:** Tit for Tat takes over without mistakes, and Always Defect takes over with them.
+- **The grid:** one defector settles between 29% and 34% cooperators.
+
+### Sources and further reading
+
+- Robert Axelrod, *The Evolution of Cooperation* (1984). The book that tells the whole story, and very readable.
+- Axelrod & Hamilton (1981), The evolution of cooperation, Science 211, 1390.
+- Molander (1985), The optimal level of generosity in a selfish, uncertain environment, Journal of Conflict Resolution 29, 611.
+- Nowak & May (1992), Evolutionary games and spatial chaos, Nature 359, 826.
+- Nowak & Sigmund (1993), A strategy of win-stay, lose-shift that outperforms tit-for-tat, Nature 364, 56.
+- Nicky Case's [The Evolution of Trust](https://ncase.me/trust/), a beautifully drawn interactive take on the same ideas.
