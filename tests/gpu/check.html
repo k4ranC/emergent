@@ -1,0 +1,28 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="600" height="600"></canvas>
+<script type="module">
+import { buildScene } from '/src/sims/galaxy/scene.js'
+import { createCpuSolver, cpuStep } from '/src/sims/galaxy/pmCpu.js'
+import { createGpuSolver } from '/src/sims/galaxy/gpu.js'
+const q = new URLSearchParams(location.search)
+const preset = q.get('preset') || 'spiral', n = +(q.get('n') || 20000), steps = +(q.get('steps') || 20), grid = +(q.get('grid') || 48)
+const extra = JSON.parse(q.get('opts') || '{}')
+try {
+  const a = buildScene(preset, { n, grid, ...extra })
+  const b = buildScene(preset, { n, grid, ...extra })
+  const gpu = await createGpuSolver(a, document.getElementById('c'), { offscreen: true })
+  const t0 = performance.now(); gpu.step(steps); await gpu.finish(); const gpuMs = (performance.now() - t0) / steps
+  const out = { gpuMs }
+  if (q.get('compare') !== '0') {
+    const cpu = createCpuSolver(b); cpuStep(cpu, steps)
+    const r = await gpu.readback(n)
+    let d = 0, maxd = 0
+    for (let i = 0; i < 2 * n; i++) { const e = Math.abs(r.pos[i] - b.pos[i]); d += e * e; maxd = Math.max(maxd, e) }
+    out.rms = Math.sqrt(d / (2 * n)); out.max = maxd
+  }
+  gpu.render({ cx: 0, cy: 0, zoom: +(q.get('zoom') || 12), tilt: 0, bright: +(q.get('bright') || 0.08), exposure: +(q.get('exp') || 1), paint: q.get('paint') !== '0' })
+  const px = await gpu.readPixels()
+  const cv = document.createElement('canvas'); cv.width = 600; cv.height = 600; cv.style.position='absolute'; cv.style.left='0'; cv.style.top='0'
+  cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), 600, 600), 0, 0); document.body.appendChild(cv)
+  window.RESULT = out
+} catch (e) { window.RESULT = { error: String(e.stack || e) } }
+</script></body></html>

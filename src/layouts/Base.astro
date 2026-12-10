@@ -1,0 +1,32 @@
+---
+import 'katex/dist/katex.min.css'
+import '../styles/global.css'
+const { title, description = 'Interactive physics write-ups by Karan Chugani.' } = Astro.props
+const url = new URL(Astro.url.pathname, Astro.site)
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content={url} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="brand">Karan Chugani <span>/ notes</span></a>
+      <nav><a href="https://github.com/k4ranC/galaxy-blog">Source</a></nav>
+    </header>
+    <slot />
+    <footer class="site-footer">
+      <p>Written and coded by Karan Chugani. All simulations run live in your browser. <a href="https://github.com/k4ranC/galaxy-blog">Source on GitHub</a>.</p>
+    </footer>
+  </body>
+</html>
