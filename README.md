@@ -1,10 +1,12 @@
-# Notes: ideas you can play with
+# Emergent
 
-Karan Chugani's interactive blog. Each post is a long-form write-up of something built from scratch, with live simulations embedded between the paragraphs. Live at https://galaxy-blog.vercel.app/.
+Karan Chugani's interactive blog: complicated behaviour from simple rules, built from scratch and explained step by step. Each post is a long-form write-up with the maths, the code, what broke along the way, and live simulations embedded between the paragraphs that you can play with.
+
+Live at **https://emergent-karan.vercel.app**. Topics so far: physics and gravity, with game theory and cellular automata on the way.
 
 | Post | Sims |
 | --- | --- |
-| [From two stars to a million: building the Milky Way](https://galaxy-blog.vercel.app/posts/milky-way/) | Two-body orbit, Euler vs leapfrog, softening, a Barnes-Hut tree, and galaxy-scale runs on the GPU with WebGPU. Python reference in [k4ranC/n-body-gravity-simulator](https://github.com/k4ranC/n-body-gravity-simulator) |
+| [From two stars to a million: building the Milky Way](https://emergent-karan.vercel.app/posts/milky-way/) | Two-body orbit, Euler vs leapfrog, softening, a Barnes-Hut tree, and galaxy-scale runs on the GPU with WebGPU. Python reference in [k4ranC/n-body-gravity-simulator](https://github.com/k4ranC/n-body-gravity-simulator) |
 
 ## Run it
 
@@ -52,4 +54,4 @@ Canvas presentation doesn't work in headless Chrome, so the check page renders o
 
 ## Deploying
 
-On Vercel: Add New Project, import this repo, keep the Astro preset. Every push to `main` deploys; every branch gets a preview URL.
+Vercel project `emergent`, production domain `emergent-karan.vercel.app`, Astro preset. Every push to `main` deploys; every branch and pull request gets a preview URL. The portfolio ([k4ranC/portfolio](https://github.com/k4ranC/portfolio), `src/links.js`) links here.
