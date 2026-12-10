@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { buildScene, measureCurve, TAG_COLOR } from '../sims/galaxy/scene.js'
-import { eilersCurve, MYR } from '../sims/galaxy/model.js'
-import { createCpuBackend } from '../sims/galaxy/cpuBackend.js'
-import LineChart from './LineChart.jsx'
-import { SimFrame, Slider, Button, Select, Readout, useVisible, useAnimation, useReducedMotion, fmt } from './ui.jsx'
+import { buildScene, measureCurve, TAG_COLOR } from './galaxy/scene.js'
+import { eilersCurve, MYR } from './galaxy/model.js'
+import { createCpuBackend } from './galaxy/cpuBackend.js'
+import LineChart from '../../components/LineChart.jsx'
+import { SimFrame, Slider, Button, Select, Readout, useVisible, useAnimation, useReducedMotion, fmt } from '../../components/ui.jsx'
 
 // Every galaxy-scale simulator in the article. `preset` picks the set-up
 // and the controls; the physics underneath is the same everywhere.
@@ -22,7 +22,7 @@ let gpuModule = null
 async function loadGpu() {
   if (typeof window !== 'undefined' && window.isSecureContext === false) return { reason: 'insecure' }
   if (typeof navigator === 'undefined' || !navigator.gpu) return { reason: 'no-api' }
-  if (!gpuModule) gpuModule = await import('../sims/galaxy/gpu.js')
+  if (!gpuModule) gpuModule = await import('./galaxy/gpu.js')
   const probe = await gpuModule.probeGpu()
   return probe.ok ? { gpu: gpuModule } : { reason: probe.reason }
 }

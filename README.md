@@ -1,15 +1,17 @@
-# From two stars to a million: building the Milky Way
+# Notes: ideas you can play with
 
-An interactive write-up of building a galaxy simulator from scratch, with ten live simulators embedded in the article: a two-body orbit, Euler vs leapfrog, softening, a Barnes-Hut tree you can watch, and galaxy-scale runs (dark matter and the rotation curve, spiral arms, a million stars, the Milky Way meeting Andromeda) on the GPU with WebGPU.
+Karan Chugani's interactive blog. Each post is a long-form write-up of something built from scratch, with live simulations embedded between the paragraphs. Live at https://galaxy-blog.vercel.app/.
 
-The Python reference implementation, figures and halo fit live in [k4ranC/n-body-gravity-simulator](https://github.com/k4ranC/n-body-gravity-simulator).
+| Post | Sims |
+| --- | --- |
+| [From two stars to a million: building the Milky Way](https://galaxy-blog.vercel.app/posts/milky-way/) | Two-body orbit, Euler vs leapfrog, softening, a Barnes-Hut tree, and galaxy-scale runs on the GPU with WebGPU. Python reference in [k4ranC/n-body-gravity-simulator](https://github.com/k4ranC/n-body-gravity-simulator) |
 
 ## Run it
 
 ```
 npm install
 npm run dev      # http://localhost:4321
-npm test         # physics tests
+npm test         # simulation tests
 npm run build    # static site in dist/
 ```
 
@@ -19,13 +21,22 @@ Needs Node 22.23 or newer.
 
 | Path | What's there |
 | --- | --- |
-| `src/pages/posts/milky-way.mdx` | The article. Markdown with LaTeX maths and React simulators dropped in between paragraphs |
-| `src/components/` | One React component per simulator, plus shared UI and a small SVG chart |
-| `src/sims/engine/` | Small-N engine: flat typed arrays, direct summation, Euler / semi-implicit Euler / leapfrog, Barnes-Hut quadtree |
-| `src/sims/galaxy/model.js` | Milky Way model (exponential disk, Hernquist bulge, Plummer halo fitted to Eilers et al. 2019) and initial conditions |
-| `src/sims/galaxy/pmCpu.js` | Particle-mesh galaxy solver on the CPU (fallback, and what the tests run) |
-| `src/sims/galaxy/gpu.js` | The same solver as WebGPU compute shaders, plus an HDR point renderer |
-| `tests/` | Node tests for the physics; `tests/gpu/check.html` compares GPU and CPU results |
+| `src/pages/posts/<slug>.mdx` | One file per post: Markdown with LaTeX maths and React simulators dropped in between paragraphs. The URL is `/posts/<slug>/` |
+| `src/sims/<slug>/` | That post's simulator components and the engine code behind them |
+| `src/components/` | Shared by every post: `ui.jsx` (sim frame, sliders, buttons, animation hooks), `LineChart.jsx`, the home page cards |
+| `src/lib/posts.js` | Collects every post for the home page; the frontmatter fields a post needs are listed at the top |
+| `src/lib/tags.js` | The topic tags, each with a page at `/tags/<id>/` |
+| `src/layouts/` | `Base.astro` (header, footer, meta) and `Post.astro` (title block, tags) |
+| `src/styles/global.css` | Shared styles, including the `.issue` ("What went wrong") and `.finding` boxes |
+| `public/covers/` | Card images, 3:2 |
+| `tests/` | Node tests for the simulation code; `tests/gpu/check.html` compares the galaxy GPU and CPU solvers |
+
+### Adding a post
+
+1. Write `src/pages/posts/<slug>.mdx` with the frontmatter from `src/lib/posts.js`.
+2. Put its simulators in `src/sims/<slug>/` and import them in the post with `client:visible`.
+3. Add a 3:2 cover to `public/covers/<slug>.jpg` and, if needed, a new tag in `src/lib/tags.js`.
+4. Tests for its logic go in `tests/<slug>.test.mjs`.
 
 Built with [Astro](https://astro.build) (static output, each simulator hydrates only when scrolled into view), React and KaTeX. No physics or graphics libraries.
 

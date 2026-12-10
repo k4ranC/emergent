@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBodies, rng } from '../src/sims/engine/bodies.js'
-import { directAccel, totalEnergy, momentum } from '../src/sims/engine/forces.js'
-import { eulerStep, leapfrogStep, symplecticEulerStep } from '../src/sims/engine/integrators.js'
-import { createTree, treeAccel } from '../src/sims/engine/barnesHut.js'
+import { createBodies, rng } from '../src/sims/milky-way/engine/bodies.js'
+import { directAccel, totalEnergy, momentum } from '../src/sims/milky-way/engine/forces.js'
+import { eulerStep, leapfrogStep, symplecticEulerStep } from '../src/sims/milky-way/engine/integrators.js'
+import { createTree, treeAccel } from '../src/sims/milky-way/engine/barnesHut.js'
 
 function circularPair() {
   // star of mass 1 at origin, planet of mass 1e-6 on a circular orbit at r=1, G=1

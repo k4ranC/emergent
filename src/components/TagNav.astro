@@ -1,0 +1,10 @@
+---
+import { TAGS } from '../lib/tags.js'
+import { posts } from '../lib/posts.js'
+const { current } = Astro.props
+const used = Object.keys(TAGS).filter((t) => posts.some((p) => p.tags.includes(t)))
+---
+<nav class="tags" aria-label="Topics">
+  <a href="/" class:list={{ on: !current }}>All</a>
+  {used.map((t) => <a href={`/tags/${t}/`} class:list={{ on: current === t }}>{TAGS[t].label}</a>)}
+</nav>

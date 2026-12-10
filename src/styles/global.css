@@ -1,4 +1,4 @@
-/* Matches the portfolio: black page, Georgia for reading, monospace for labels. */
+/* Shared by every post. Matches the portfolio: black page, Georgia for reading, monospace for labels. */
 :root {
   --bg: #000;
   --fg: rgba(255, 255, 255, 0.86);
@@ -20,7 +20,8 @@ a:hover { color: #fff; }
 .site-header, .site-footer { max-width: 1100px; margin: 0 auto; padding: 24px 24px; display: flex; justify-content: space-between; align-items: center; }
 .site-header a, .site-footer a { color: var(--dim); text-decoration: none; font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
 .site-header .brand span { opacity: 0.6; }
-.site-header nav { display: flex; gap: 20px; }
+.site-header nav { display: flex; gap: 20px; white-space: nowrap; }
+@media (max-width: 480px) { .site-header .brand span { display: none; } }
 .site-header a:hover, .site-footer a:hover { color: #fff; }
 .site-footer { border-top: 1px solid var(--faint); margin-top: 80px; }
 .site-footer p { font-family: var(--mono); font-size: 12px; color: var(--dim); margin: 0; }
@@ -92,10 +93,25 @@ table { border-collapse: collapse; width: 100%; font-size: 16px; margin: 20px 0;
 th, td { border-bottom: 1px solid var(--faint); padding: 6px 8px; text-align: left; }
 th { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); font-weight: 400; }
 
-.home { max-width: 720px; margin: 0 auto; padding: 60px 24px; }
-.home .card { display: block; text-decoration: none; border-top: 1px solid var(--faint); padding: 32px 0; color: var(--fg); }
-.home .card h2 { font-weight: 300; color: #fff; margin: 6px 0; font-size: 30px; }
-.home .card p { margin: 0; color: var(--dim); }
+.home { max-width: 860px; margin: 0 auto; padding: 60px 24px; }
+.home > .dek { max-width: 640px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 36px 0 8px; }
+.tags a { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; text-decoration: none; color: var(--dim); border: 1px solid var(--faint); border-radius: 999px; padding: 5px 12px; }
+.tags a:hover { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.tags a.on { color: #000; background: rgba(255, 255, 255, 0.88); border-color: transparent; }
+.cards { margin-top: 20px; }
+.card { border-top: 1px solid var(--faint); }
+.card-link { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: center; padding: 28px 0; text-decoration: none; color: var(--fg); }
+.card-link:hover h2 { color: var(--warm); }
+.card-cover { width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; border-radius: 6px; border: 1px solid var(--faint); background: #05060a; }
+.card h2 { font-weight: 300; color: #fff; margin: 6px 0; font-size: 28px; line-height: 1.2; transition: color 0.15s; }
+.card p { margin: 0; color: var(--dim); }
+.card .card-meta { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; margin-top: 10px; }
+@media (max-width: 640px) { .card-link { grid-template-columns: 1fr; gap: 16px; } }
+.post-tags a { color: var(--dim); }
+.post-tags a:hover { color: #fff; }
+.post-end { margin-top: 72px; font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+.post-end a { color: var(--dim); text-decoration: none; }
 article img { max-width: 100%; height: auto; display: block; margin: 28px auto; border-radius: 6px; border: 1px solid var(--faint); }
 .sim-why { font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--dim); margin: 10px 4px 0; padding: 10px 12px; border-left: 2px solid rgba(255, 200, 120, 0.6); background: rgba(255, 200, 120, 0.05); }
 .sim-why strong { color: rgba(255, 255, 255, 0.85); font-weight: 500; }

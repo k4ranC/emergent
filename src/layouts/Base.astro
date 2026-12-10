@@ -3,8 +3,14 @@
 const PORTFOLIO_URL = 'https://karanchugani-portfolio.vercel.app/';
 import 'katex/dist/katex.min.css'
 import '../styles/global.css'
-const { title, description = 'Interactive physics write-ups by Karan Chugani.' } = Astro.props
+const {
+  title,
+  description = 'Interactive write-ups of things I built, with live simulations, by Karan Chugani.',
+  image,
+  type = 'website',
+} = Astro.props
 const url = new URL(Astro.url.pathname, Astro.site)
+const imageUrl = image && new URL(image, Astro.site)
 ---
 <!doctype html>
 <html lang="en">
@@ -17,7 +23,8 @@ const url = new URL(Astro.url.pathname, Astro.site)
     <link rel="canonical" href={url} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="article" />
+    <meta property="og:type" content={type} />
+    {imageUrl && <meta property="og:image" content={imageUrl} />}
     <meta property="og:url" content={url} />
     <meta name="twitter:card" content="summary_large_image" />
   </head>

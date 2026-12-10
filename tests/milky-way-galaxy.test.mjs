@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeGalaxy, eilersCurve } from '../src/sims/galaxy/model.js'
-import { buildScene, measureCurve } from '../src/sims/galaxy/scene.js'
-import { createCpuSolver, cpuStep } from '../src/sims/galaxy/pmCpu.js'
+import { makeGalaxy, eilersCurve } from '../src/sims/milky-way/galaxy/model.js'
+import { buildScene, measureCurve } from '../src/sims/milky-way/galaxy/scene.js'
+import { createCpuSolver, cpuStep } from '../src/sims/milky-way/galaxy/pmCpu.js'
 
 test('model rotation curve matches Eilers et al. 2019: rms under 6 km/s, worst point under 20, from 5 to 22 kpc', () => {
   const g = makeGalaxy({ n: 30000, cellSize: 70 / 96 })
