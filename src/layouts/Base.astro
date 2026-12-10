@@ -1,4 +1,6 @@
 ---
+// Portfolio site (its own repo and Vercel project: k4ranC/portfolio).
+const PORTFOLIO_URL = 'https://karanchugani-portfolio.vercel.app/';
 import 'katex/dist/katex.min.css'
 import '../styles/global.css'
 const { title, description = 'Interactive physics write-ups by Karan Chugani.' } = Astro.props
@@ -22,11 +24,11 @@ const url = new URL(Astro.url.pathname, Astro.site)
   <body>
     <header class="site-header">
       <a href="/" class="brand">Karan Chugani <span>/ notes</span></a>
-      <nav><a href="https://github.com/k4ranC/galaxy-blog">Source</a></nav>
+      <nav><a href={PORTFOLIO_URL}>Portfolio ↗</a><a href="https://github.com/k4ranC/galaxy-blog">Source</a></nav>
     </header>
     <slot />
     <footer class="site-footer">
-      <p>Written and coded by Karan Chugani. All simulations run live in your browser. <a href="https://github.com/k4ranC/galaxy-blog">Source on GitHub</a>.</p>
+      <p>Written and coded by <a href={PORTFOLIO_URL}>Karan Chugani</a>. All simulations run live in your browser. <a href="https://github.com/k4ranC/galaxy-blog">Source on GitHub</a>.</p>
     </footer>
   </body>
 </html>
