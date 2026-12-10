@@ -14,9 +14,9 @@ export function getStaticPaths() {
 const { tag } = Astro.params
 const list = posts.filter((p) => p.tags.includes(tag))
 ---
-<Base title={`${TAGS[tag].label} · Notes · Karan Chugani`} description={TAGS[tag].blurb}>
+<Base title={`${TAGS[tag].label} · Emergent · Karan Chugani`} description={TAGS[tag].blurb}>
   <main class="home">
-    <p class="kicker">Notes</p>
+    <p class="kicker">Emergent</p>
     <h1>{TAGS[tag].label}</h1>
     <p class="dek">{TAGS[tag].blurb}</p>
     <TagNav current={tag} />
