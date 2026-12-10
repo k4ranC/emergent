@@ -44,7 +44,7 @@ export default function PayoffMatrix() {
           <Button onClick={() => setP({ T: 5, R: 3, P: 1, S: 0 })}>Axelrod's numbers</Button>
         </>
       }
-      caption="Big number: your points. Small number: theirs. A yellow number is your best reply to the column you're in. The outlined cell is the Nash equilibrium, where neither of you can do better by changing only your own move. The green edge marks the cell with the most points in total. Push T below R and the dilemma disappears."
+      caption="The big number is your points and the small number is theirs. Yellow marks your best move for each thing they might do. The outlined cell is the Nash equilibrium, and the green edge marks the best total for the pair."
     >
       <div className="pd-pad">
         <div className="pd-matrix">

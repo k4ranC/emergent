@@ -60,3 +60,13 @@
 .pd-grid-side { border-top: 1px solid var(--faint); }
 .pd-key { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 12px 14px 0; font: 11px var(--mono); color: var(--dim); }
 .pd-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+/* "Go deeper" boxes: optional maths and detail, closed by default */
+details.deeper { border: 1px solid var(--faint); border-radius: 8px; margin: 24px 0; background: rgba(255, 255, 255, 0.02); }
+details.deeper > summary { cursor: pointer; list-style: none; padding: 10px 16px; font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--dim); }
+details.deeper > summary::-webkit-details-marker { display: none; }
+details.deeper > summary::before { content: '+ '; color: var(--warm); }
+details.deeper[open] > summary::before { content: '− '; }
+details.deeper > summary:hover { color: #fff; }
+details.deeper > div { padding: 0 18px 8px; font-size: 17px; }
+.keyterm { border-left: 2px solid var(--cool); padding: 2px 0 2px 14px; margin: 20px 0; }

@@ -48,7 +48,7 @@ export default function MatchViewer({ a: a0 = 'tft', b: b0 = 'alld', noise: n0 =
           />
         </>
       }
-      caption={caption ?? 'Green is cooperate, red is defect. Pick any two strategies; Replay reruns the match with fresh luck for the strategies that use chance.'}
+      caption={caption ?? 'Green squares are cooperation and red squares are defection. Pick any two strategies to watch them play.'}
     >
       <div className="pd-pad">
         <div className="pd-tape small">

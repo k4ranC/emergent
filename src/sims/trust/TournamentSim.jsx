@@ -36,7 +36,7 @@ export default function TournamentSim({ noise: n0 = 0, title = 'The tournament',
           <Button onClick={() => setSeed(seed + 1)} title="Run the whole tournament again with fresh luck">Rerun</Button>
         </>
       }
-      caption={caption ?? 'Each pair plays ten matches and the scores are averaged. Tap a strategy above to enter or withdraw it; hover it for how it plays. Scores are points per round: 3 means steady cooperation, 1 means steady defection.'}
+      caption={caption ?? 'Scores are average points per round. Tap a strategy\u2019s button to add or remove it, and hover over it to see how it plays. Each square in the grid shows how the row strategy scored against the column strategy.'}
     >
       <div className="pd-tourney">
         <div className="pd-rank">
