@@ -6,7 +6,7 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 
 export default defineConfig({
-  site: 'https://galaxy-blog.vercel.app',
+  site: 'https://emergent-karan.vercel.app',
   integrations: [react(), mdx()],
   markdown: {
     // maths in the article is written in LaTeX between $ signs and rendered at build time
