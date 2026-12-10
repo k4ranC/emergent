@@ -22,20 +22,23 @@ export function createCpuBackend(scene, canvas) {
     const sx = view.zoom
     const ct = Math.cos(view.tilt)
     const bright = view.bright * 6
+    const dot = (view.size ?? 1) >= 1.6 ? 2 : 1
     for (let i = 0; i < n; i++) {
       const px = Math.floor(w / 2 + (pos[2 * i] - view.cx) * sx)
       const py = Math.floor(h / 2 - (pos[2 * i + 1] - view.cy) * ct * sx)
-      if (px < 0 || py < 0 || px >= w || py >= h) continue
-      const k = 3 * (py * w + px)
-      if (view.paint) {
-        const c = color[i]
-        acc[k] += (c & 255) * bright
-        acc[k + 1] += ((c >> 8) & 255) * bright
-        acc[k + 2] += ((c >> 16) & 255) * bright
-      } else {
-        acc[k] += 255 * bright
-        acc[k + 1] += 255 * bright
-        acc[k + 2] += 255 * bright
+      if (px < 0 || py < 0 || px >= w - 1 || py >= h - 1) continue
+      const c = view.paint ? color[i] : 0xffffffff
+      const r = (c & 255) * bright
+      const g = ((c >> 8) & 255) * bright
+      const b = ((c >> 16) & 255) * bright
+      // zoomed in: draw each star as a 2x2 block so it stays visible
+      for (let dy = 0; dy < dot; dy++) {
+        for (let dx = 0; dx < dot; dx++) {
+          const k = 3 * ((py + dy) * w + px + dx)
+          acc[k] += r
+          acc[k + 1] += g
+          acc[k + 2] += b
+        }
       }
     }
     const d = img.data
