@@ -1,8 +1,8 @@
 import { useRef, useState, useEffect } from 'react'
-import { createBodies } from '../sims/engine/bodies.js'
-import { directAccel } from '../sims/engine/forces.js'
-import { leapfrogStep } from '../sims/engine/integrators.js'
-import { SimFrame, Slider, Button, Readout, useVisible, useAnimation, useCanvasSize, fmt } from './ui.jsx'
+import { createBodies } from './engine/bodies.js'
+import { directAccel } from './engine/forces.js'
+import { leapfrogStep } from './engine/integrators.js'
+import { SimFrame, Slider, Button, Readout, useVisible, useAnimation, useCanvasSize, fmt } from '../../components/ui.jsx'
 
 // Two bodies, one rule. Units: G = 1, distance 1 = the starting separation.
 const G = 1

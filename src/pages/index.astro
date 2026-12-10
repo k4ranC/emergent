@@ -1,15 +1,17 @@
 ---
 import Base from '../layouts/Base.astro'
+import PostCard from '../components/PostCard.astro'
+import TagNav from '../components/TagNav.astro'
+import { posts } from '../lib/posts.js'
 ---
-<Base title="Notes · Karan Chugani" description="Interactive physics write-ups: the code, the maths, and simulations you can play with.">
+<Base title="Notes · Karan Chugani" description="Interactive write-ups of things I've built: the maths, the code, what broke, and live simulations you can play with.">
   <main class="home">
     <p class="kicker">Notes</p>
-    <h1>Physics you can poke at</h1>
-    <p class="dek">Long-form write-ups of things I've built, with the simulations running right in the page.</p>
-    <a class="card" href="/posts/milky-way/">
-      <p class="kicker">Gravity · N-body · WebGPU</p>
-      <h2>From two stars to a million: building the Milky Way</h2>
-      <p>Four times the simulation broke, how I fixed each one, and what the last break says about dark matter.</p>
-    </a>
+    <h1>Ideas you can play with</h1>
+    <p class="dek">Long-form write-ups of things I've built: the maths, the code, what broke along the way, and a live simulation for every idea, running in your browser.</p>
+    <TagNav />
+    <div class="cards">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
   </main>
 </Base>

@@ -1,0 +1,15 @@
+---
+import { tagLabel } from '../lib/tags.js'
+const { post } = Astro.props
+---
+<article class="card">
+  <a class="card-link" href={post.url}>
+    {post.cover && <img class="card-cover" src={post.cover} alt="" loading="lazy" width="600" height="400" />}
+    <div class="card-body">
+      <p class="kicker">{post.tags.map(tagLabel).join(' · ')}</p>
+      <h2>{post.title}</h2>
+      <p>{post.summary ?? post.description}</p>
+      <p class="card-meta">{post.date}{post.readingTime && ` · ${post.readingTime}`}</p>
+    </div>
+  </a>
+</article>

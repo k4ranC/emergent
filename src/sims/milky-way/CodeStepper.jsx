@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
-import { createBodies } from '../sims/engine/bodies.js'
-import { directAccel } from '../sims/engine/forces.js'
-import { SimFrame, Button, useVisible, useAnimation, useCanvasSize } from './ui.jsx'
+import { createBodies } from './engine/bodies.js'
+import { directAccel } from './engine/forces.js'
+import { SimFrame, Button, useVisible, useAnimation, useCanvasSize } from '../../components/ui.jsx'
 
 // The rule as code. Three equal stars on the "figure-eight" orbit found by
 // Chenciner and Montgomery (2000), stepped one phase at a time while the

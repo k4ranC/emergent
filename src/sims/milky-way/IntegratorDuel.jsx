@@ -1,9 +1,9 @@
 import { useRef, useState, useEffect } from 'react'
-import { createBodies, rng } from '../sims/engine/bodies.js'
-import { directAccel, totalEnergy } from '../sims/engine/forces.js'
-import { INTEGRATORS } from '../sims/engine/integrators.js'
-import LineChart from './LineChart.jsx'
-import { SimFrame, Slider, Button, useVisible, useAnimation, useCanvasSize } from './ui.jsx'
+import { createBodies, rng } from './engine/bodies.js'
+import { directAccel, totalEnergy } from './engine/forces.js'
+import { INTEGRATORS } from './engine/integrators.js'
+import LineChart from '../../components/LineChart.jsx'
+import { SimFrame, Slider, Button, useVisible, useAnimation, useCanvasSize } from '../../components/ui.jsx'
 
 // Break 1: the disk leaks outward. The same little disk run three times,
 // once per integrator, side by side, with the energy error of each.

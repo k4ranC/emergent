@@ -1,10 +1,10 @@
 import { useRef, useState, useEffect } from 'react'
-import { createBodies, rng, gaussian } from '../sims/engine/bodies.js'
-import { directAccel } from '../sims/engine/forces.js'
-import { createTree, treeAccel } from '../sims/engine/barnesHut.js'
-import { leapfrogStep } from '../sims/engine/integrators.js'
-import LineChart from './LineChart.jsx'
-import { SimFrame, Slider, Button, Readout, useVisible, useAnimation, useCanvasSize, fmt } from './ui.jsx'
+import { createBodies, rng, gaussian } from './engine/bodies.js'
+import { directAccel } from './engine/forces.js'
+import { createTree, treeAccel } from './engine/barnesHut.js'
+import { leapfrogStep } from './engine/integrators.js'
+import LineChart from '../../components/LineChart.jsx'
+import { SimFrame, Slider, Button, Readout, useVisible, useAnimation, useCanvasSize, fmt } from '../../components/ui.jsx'
 
 // Break 3: too slow. A Barnes-Hut quadtree you can watch, and a benchmark
 // that times direct summation against the tree on your own machine.

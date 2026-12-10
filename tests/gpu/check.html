@@ -1,8 +1,8 @@
 <!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="600" height="600"></canvas>
 <script type="module">
-import { buildScene } from '/src/sims/galaxy/scene.js'
-import { createCpuSolver, cpuStep } from '/src/sims/galaxy/pmCpu.js'
-import { createGpuSolver } from '/src/sims/galaxy/gpu.js'
+import { buildScene } from '/src/sims/milky-way/galaxy/scene.js'
+import { createCpuSolver, cpuStep } from '/src/sims/milky-way/galaxy/pmCpu.js'
+import { createGpuSolver } from '/src/sims/milky-way/galaxy/gpu.js'
 const q = new URLSearchParams(location.search)
 const preset = q.get('preset') || 'spiral', n = +(q.get('n') || 20000), steps = +(q.get('steps') || 20), grid = +(q.get('grid') || 48)
 const extra = JSON.parse(q.get('opts') || '{}')

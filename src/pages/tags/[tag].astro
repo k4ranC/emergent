@@ -1,0 +1,27 @@
+---
+import Base from '../../layouts/Base.astro'
+import PostCard from '../../components/PostCard.astro'
+import TagNav from '../../components/TagNav.astro'
+import { TAGS } from '../../lib/tags.js'
+import { posts } from '../../lib/posts.js'
+
+export function getStaticPaths() {
+  return Object.keys(TAGS)
+    .filter((tag) => posts.some((p) => p.tags.includes(tag)))
+    .map((tag) => ({ params: { tag } }))
+}
+
+const { tag } = Astro.params
+const list = posts.filter((p) => p.tags.includes(tag))
+---
+<Base title={`${TAGS[tag].label} · Notes · Karan Chugani`} description={TAGS[tag].blurb}>
+  <main class="home">
+    <p class="kicker">Notes</p>
+    <h1>{TAGS[tag].label}</h1>
+    <p class="dek">{TAGS[tag].blurb}</p>
+    <TagNav current={tag} />
+    <div class="cards">
+      {list.map((post) => <PostCard post={post} />)}
+    </div>
+  </main>
+</Base>
