@@ -93,6 +93,7 @@ My first version only had one copy, and it was wrong.
 
 <details class="deeper">
 <summary>Go deeper: the code</summary>
+<div>
 
 ```js
 for (let y = 0; y < h; y++) {
@@ -113,6 +114,7 @@ for (let y = 0; y < h; y++) {
 
 This is fast. A 160 × 90 board takes about 0.14 milliseconds per generation on my laptop, and a million cells about 8.5 ms.
 
+</div>
 </details>
 
 ## <span class="num">03</span>A zoo of patterns
@@ -161,11 +163,13 @@ To find positions where the gliders cancel cleanly, I wrote a small search progr
 
 <details class="deeper">
 <summary>Go deeper: why you can't predict Life</summary>
+<div>
 
 Because Life can act like any computer, there's no general shortcut for predicting what a pattern will do. To know whether some patterns eventually die out, the only option is to run them and see.
 
 This is the same idea as the **halting problem** in computer science: Alan Turing proved there's no program that can look at any other program and always tell whether it will finish. Life inherits that limit.
 
+</div>
 </details>
 
 ## <span class="num">05</span>Change one number
@@ -183,9 +187,11 @@ Conway's rules are special because they sit right between "everything dies" and 
 
 <details class="deeper">
 <summary>Go deeper: how many rules are there?</summary>
+<div>
 
 For each neighbour count from 0 to 8, a rule decides two yes/no questions: does a dead cell with that count come alive, and does a live cell with that count survive? That's 18 yes/no choices, so there are $2^{18} = 262{,}144$ rules of this kind.
 
+</div>
 </details>
 
 ## <span class="num">06</span>Birds with no leader
@@ -217,6 +223,7 @@ To measure how organised the flock is, I count how lined up the birds are, from 
 
 <details class="deeper">
 <summary>Go deeper: the steering maths</summary>
+<div>
 
 Each rule produces a desired direction $\vec d$. Reynolds turns it into a steering force the same way every time: aim to fly at full speed $v_\text{max}$ in that direction, and steer by the difference between that and your current velocity $\vec v$, capped at $F_\text{max}$:
 
@@ -234,6 +241,7 @@ $$
 \phi = \frac{1}{N}\left|\sum_i \frac{\vec v_i}{|\vec v_i|}\right|
 $$
 
+</div>
 </details>
 
 <div class="issue">
@@ -266,11 +274,13 @@ A test checks that both methods produce the *same* flock. The grid is purely a f
 
 <details class="deeper">
 <summary>Go deeper: why it scales so differently</summary>
+<div>
 
 Checking every pair costs $N(N-1)$ comparisons for $N$ birds, so the cost grows like $N^2$ (computer scientists write $O(N^2)$). With the grid, each bird only checks the birds in 9 nearby squares, which is roughly constant if the birds are spread out, so the cost grows like $N$.
 
 Sorting birds into squares uses a **counting sort**: count the birds in each square, use the counts to work out where each square's birds start in one big list, then drop each bird into its slot. It's two quick passes and needs no extra memory, and GPUs use the same trick for particle simulations.
 
+</div>
 </details>
 
 ## <span class="num">08</span>A slime mould that designs railways
@@ -308,6 +318,7 @@ This is a **feedback loop**. A popular trail gets more trail dropped on it, so i
 
 <details class="deeper">
 <summary>Go deeper: the trail equation</summary>
+<div>
 
 If $T_t$ is the trail map at step $t$ and $d$ is the fraction that fades each step:
 
@@ -319,6 +330,7 @@ $$
 
 The three settings you can play with are the **sensor angle** (how far left and right the side sensors point), the **sensor distance** (how far ahead they reach) and the **turn angle** (how sharply an agent turns).
 
+</div>
 </details>
 
 ## <span class="num">09</span>Half a million agents on the GPU
@@ -341,6 +353,7 @@ The simulation at the top runs 500,000 agents on a 1280 × 720 grid, or a millio
 
 <details class="deeper">
 <summary>Go deeper: checking the GPU's answer</summary>
+<div>
 
 Since blurring never changes the total amount of trail, the total follows a simple pattern: each step it gains (number of agents) × (deposit), then keeps a fraction $1-d$. After $k$ steps it should be exactly
 
@@ -352,6 +365,7 @@ Both the CPU and GPU versions match this. The GPU matches to about one part in t
 
 Each GPU step is three small programs ("compute passes"): move the agents, add their trail, then blur and fade into a second copy of the map before swapping. That's the same two-copies trick as the Life board.
 
+</div>
 </details>
 
 ## <span class="num">10</span>Connecting cities
